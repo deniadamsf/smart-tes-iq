@@ -44,7 +44,7 @@ class AiProxyHelper {
   /// Mengirim prompt teks ke proxy Gemini dan mengembalikan teks hasilnya atau `null`.
   static Future<String?> generateText({
     required String prompt,
-    String model = 'gemini-2.5-flash',
+    String model = 'flash',
     Duration timeout = const Duration(seconds: 25),
   }) {
     return _postContents(
@@ -65,7 +65,7 @@ class AiProxyHelper {
     required String prompt,
     required Uint8List imageBytes,
     String mimeType = 'image/png',
-    String model = 'gemini-2.5-flash',
+    String model = 'flash',
     Duration timeout = const Duration(seconds: 35),
   }) {
     return _postContents(

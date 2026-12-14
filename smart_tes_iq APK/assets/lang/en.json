@@ -914,5 +914,14 @@
     "col_score": "SCORE",
     "col_accuracy": "ACCURACY",
     "col_index": "INDEX"
+  },
+  "iap": {
+    "msg_pending": "Payment is being processed. Credits will be added automatically once confirmed.",
+    "msg_restored_success": "Recovered {} pending purchase(s)! Credits have been added to your account.",
+    "msg_restored_pending": "{} transaction(s) are still awaiting payment confirmation on Google Play.",
+    "msg_restored_none": "No pending purchases found on Google Play for this account.",
+    "msg_purchase_error": "Payment was canceled or failed. Please try again.",
+    "btn_restore_pending": "Paid but credits not received? Check & Restore",
+    "msg_checking_pending": "Checking pending Google Play purchases..."
   }
 }

@@ -29,7 +29,7 @@ class _ChatAiScreenState extends State<ChatAiScreen> {
 
   String _systemInstruction = "";
   List<Map<String, dynamic>> _apiHistory = [];
-  final String _proxyUrl = "https://smarttesiq.cellanoma.my.id/public/gemini_proxy.php?model=gemini-2.5-flash-lite";
+  final String _proxyUrl = "https://smarttesiq.cellanoma.my.id/public/gemini_proxy.php?model=lite";
   final String _appSecret = "CLARA_RAHASIA_123_SUPER_AMAN";
 
   String _userName = ""; // Dikosongkan sementara untuk diisi di inisialisasi

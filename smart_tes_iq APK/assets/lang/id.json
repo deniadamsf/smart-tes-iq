@@ -914,5 +914,14 @@
     "col_score": "SKOR",
     "col_accuracy": "AKURASI",
     "col_index": "INDEKS"
+  },
+  "iap": {
+    "msg_pending": "Pembayaran sedang diproses (QRIS/E-Wallet/Transfer). Kredit akan masuk otomatis setelah terkonfirmasi.",
+    "msg_restored_success": "Berhasil memulihkan {} transaksi tertunda! Kredit sudah masuk ke akun Anda.",
+    "msg_restored_pending": "Masih ada {} transaksi menunggu konfirmasi pembayaran di Google Play.",
+    "msg_restored_none": "Tidak ada pembelian tertunda di Google Play untuk akun ini.",
+    "msg_purchase_error": "Pembayaran dibatalkan atau gagal diproses. Coba lagi nanti.",
+    "btn_restore_pending": "Sudah bayar tapi kredit belum masuk? Cek & Pulihkan",
+    "msg_checking_pending": "Memeriksa transaksi tertunda di Google Play..."
   }
 }

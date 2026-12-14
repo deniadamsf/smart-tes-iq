@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 import 'package:easy_localization/easy_localization.dart'; // BARU: Untuk terjemahan
 import '../helpers/database_helper.dart';
@@ -25,7 +24,7 @@ import 'wartegg_screen.dart';
 import 'eq_test_screen.dart';
 import 'sq_test_screen.dart';
 import 'pro_iq_dashboard_screen.dart';
-import 'package:in_app_purchase/in_app_purchase.dart';
+import '../services/iap_service.dart';
 import '../services/version_check_service.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -63,13 +62,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _isLoadingTopWinners = true;
 
   // === VARIABEL IAP ===
-  final InAppPurchase _iap = InAppPurchase.instance;
-  late StreamSubscription<List<PurchaseDetails>> _iapSubscription;
-  List<ProductDetails> _products = [];
-
-  final String _warteggProductId = 'wartegg_premium_01';
-  final String _eqSqProductId = 'premium_credits_eq_sq_5';
-  bool _isStoreAvailable = false;
+  StreamSubscription<IapEvent>? _iapEventSub;
+  static const String _warteggProductId = IapService.warteggProductId;
+  static const String _eqSqProductId = IapService.eqSqProductId;
   // =====================================
 
   // MENU TES GRATIS
@@ -103,17 +98,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     });
     AuthService.refreshTrigger.addListener(_onRefreshTriggered);
 
-    // INIT IAP
-    final Stream<List<PurchaseDetails>> purchaseUpdated = _iap.purchaseStream;
-    _iapSubscription = purchaseUpdated.listen((purchaseDetailsList) {
-      _listenToPurchaseUpdated(purchaseDetailsList);
-    }, onDone: () {
-      _iapSubscription.cancel();
-    }, onError: (error) {
-      print("Error IAP: $error");
-    });
+    // INIT IAP TERPUSAT
+    IapService.instance.productsRevision.addListener(_onIapProductsChanged);
+    _iapEventSub = IapService.instance.events.listen(_onIapEvent);
     Future.delayed(const Duration(milliseconds: 800), () {
-      if (mounted) _loadProducts();
+      if (mounted) IapService.instance.initialize();
     });
   }
 
@@ -121,6 +110,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
       VersionCheckService.checkAndEnforceUpdate(context);
+      IapService.instance.restorePendingPurchases(silent: true);
     }
   }
 
@@ -129,7 +119,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _connectivitySubscription.cancel();
     AuthService.refreshTrigger.removeListener(_onRefreshTriggered);
-    _iapSubscription.cancel();
+    IapService.instance.productsRevision.removeListener(_onIapProductsChanged);
+    _iapEventSub?.cancel();
     super.dispose();
   }
 
@@ -198,12 +189,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
     }
 
-    final prefs = await SharedPreferences.getInstance();
+    final int wSaldo = await CreditStore.saldo(CreditStore.kWartegg);
+    final int eqSaldo = await CreditStore.saldo(CreditStore.kEqSq);
 
     if (mounted) {
       setState(() {
-        _warteggCredits = prefs.getInt('wartegg_credits') ?? 0;
-        _eqSqCredits = prefs.getInt('eq_sq_credits') ?? 0;
+        _warteggCredits = wSaldo;
+        _eqSqCredits = eqSaldo;
 
         _completedTests = completedNames.toList();
         _completedTestsCount = menuTes.where((m) => completedNames.contains(m['judul'])).length;
@@ -399,56 +391,88 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _loadProducts() async {
-    _isStoreAvailable = await _iap.isAvailable();
-    if (!_isStoreAvailable) return;
-
-    ProductDetailsResponse response = await _iap.queryProductDetails({_warteggProductId, _eqSqProductId});
-    setState(() {
-      _products = response.productDetails;
-    });
+  void _onIapProductsChanged() {
+    if (mounted) setState(() {});
   }
 
-  ProductDetails? _getProduct(String id) {
-    try {
-      return _products.firstWhere((p) => p.id == id);
-    } catch (_) {
-      return null;
+  void _onIapEvent(IapEvent event) {
+    _loadProgress();
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+
+    if (event.type == IapEventType.purchased ||
+        event.type == IapEventType.restored) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('home.msg_payment_success'.tr()),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } else if (event.type == IapEventType.pending) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('iap.msg_pending'.tr()),
+          backgroundColor: Colors.orange.shade800,
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    } else if (event.type == IapEventType.error) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('iap.msg_purchase_error'.tr()),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
     }
   }
 
-  void _listenToPurchaseUpdated(List<PurchaseDetails> purchaseDetailsList) async {
-    for (var purchaseDetails in purchaseDetailsList) {
-      if (purchaseDetails.status == PurchaseStatus.pending) {
-      } else if (purchaseDetails.status == PurchaseStatus.error) {
-      } else if (purchaseDetails.status == PurchaseStatus.purchased || purchaseDetails.status == PurchaseStatus.restored) {
+  Future<void> _handleManualRestore() async {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('iap.msg_checking_pending'.tr()),
+        duration: const Duration(seconds: 2),
+      ),
+    );
 
-        if (purchaseDetails.productID == _warteggProductId) {
-          final saldo = await CreditStore.beri(CreditStore.kWartegg, 5);
-          if (mounted) setState(() => _warteggCredits = saldo);
-        } else if (purchaseDetails.productID == _eqSqProductId) {
-          final saldo = await CreditStore.beri(CreditStore.kEqSq, 5);
-          if (mounted) setState(() => _eqSqCredits = saldo);
-        }
+    final res = await IapService.instance.restorePendingPurchases(silent: false);
+    if (!mounted) return;
+    await _loadProgress();
+    if (!mounted) return;
 
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('home.msg_payment_success'.tr()), backgroundColor: Colors.green)
-          );
-        }
-        if (purchaseDetails.pendingCompletePurchase) {
-          await _iap.completePurchase(purchaseDetails);
-        }
-      }
+    messenger.hideCurrentSnackBar();
+    if (res.restoredCount > 0) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'iap.msg_restored_success'.tr(args: [res.restoredCount.toString()]),
+          ),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } else if (res.pendingCount > 0) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'iap.msg_restored_pending'.tr(args: [res.pendingCount.toString()]),
+          ),
+          backgroundColor: Colors.orange.shade800,
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    } else {
+      messenger.showSnackBar(
+        SnackBar(content: Text('iap.msg_restored_none'.tr())),
+      );
     }
   }
 
   void _showWarteggPurchaseSheet() {
-    ProductDetails? wProd = _getProduct(_warteggProductId);
+    final wProd = IapService.instance.getProduct(_warteggProductId);
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (context) => Padding(
+      builder: (sheetCtx) => Padding(
         padding: const EdgeInsets.all(24.0),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -462,14 +486,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  if (wProd != null) {
-                    final PurchaseParam purchaseParam = PurchaseParam(productDetails: wProd);
-                    _iap.buyConsumable(purchaseParam: purchaseParam, autoConsume: true);
-                  } else {
+                onPressed: () async {
+                  Navigator.pop(sheetCtx);
+                  final ok = await IapService.instance.buyProduct(_warteggProductId);
+                  if (!ok && mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('home.msg_store_loading'.tr()), backgroundColor: Colors.purple)
+                      SnackBar(content: Text('home.msg_store_loading'.tr()), backgroundColor: Colors.purple),
                     );
                   }
                 },
@@ -484,6 +506,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
               ),
+            ),
+            const SizedBox(height: 6),
+            TextButton.icon(
+              onPressed: () {
+                Navigator.pop(sheetCtx);
+                _handleManualRestore();
+              },
+              icon: const Icon(Icons.refresh, size: 18),
+              label: Text('iap.btn_restore_pending'.tr(), textAlign: TextAlign.center),
             ),
           ],
         ),
@@ -778,12 +809,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _showEqSqPurchaseSheet() {
-    ProductDetails? prod = _getProduct(_eqSqProductId);
+    final prod = IapService.instance.getProduct(_eqSqProductId);
 
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (context) => Padding(
+      builder: (sheetCtx) => Padding(
         padding: const EdgeInsets.all(24.0),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -804,14 +835,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  if (prod != null) {
-                    final PurchaseParam purchaseParam = PurchaseParam(productDetails: prod);
-                    _iap.buyConsumable(purchaseParam: purchaseParam, autoConsume: true);
-                  } else {
+                onPressed: () async {
+                  Navigator.pop(sheetCtx);
+                  final ok = await IapService.instance.buyProduct(_eqSqProductId);
+                  if (!ok && mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('home.msg_store_loading'.tr()), backgroundColor: Colors.orange)
+                      SnackBar(content: Text('home.msg_store_loading'.tr()), backgroundColor: Colors.orange),
                     );
                   }
                 },
@@ -821,6 +850,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)
                 ),
               ),
+            ),
+            const SizedBox(height: 6),
+            TextButton.icon(
+              onPressed: () {
+                Navigator.pop(sheetCtx);
+                _handleManualRestore();
+              },
+              icon: const Icon(Icons.refresh, size: 18),
+              label: Text('iap.btn_restore_pending'.tr(), textAlign: TextAlign.center),
             ),
           ],
         ),

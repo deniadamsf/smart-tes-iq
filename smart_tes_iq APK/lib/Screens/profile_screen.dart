@@ -478,7 +478,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     try {
       final String proxyUrl =
-          "https://smarttesiq.cellanoma.my.id/public/gemini_proxy.php?model=gemini-2.5-flash-lite";
+          "https://smarttesiq.cellanoma.my.id/public/gemini_proxy.php?model=lite";
       final String appSecret = "CLARA_RAHASIA_123_SUPER_AMAN";
       String promptText = '';
 
@@ -684,7 +684,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     final String? fetched = await AiProxyHelper.generateText(
       prompt: prompt,
-      model: 'gemini-2.5-flash',
+      model: 'flash',
     );
     if (fetched == null) return null;
 

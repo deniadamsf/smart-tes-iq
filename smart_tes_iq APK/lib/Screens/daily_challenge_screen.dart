@@ -37,7 +37,7 @@ class _DailyChallengeScreenState extends State<DailyChallengeScreen> {
 
   // Model yang sama dipakai tujuh layar analisa lain di aplikasi ini.
   static const String _proxyUrl =
-      'https://smarttesiq.cellanoma.my.id/public/gemini_proxy.php?model=gemini-2.5-flash-lite';
+      'https://smarttesiq.cellanoma.my.id/public/gemini_proxy.php?model=lite';
   static const String _appSecret = 'CLARA_RAHASIA_123_SUPER_AMAN';
 
   String _aiAnalysis = '';

@@ -373,7 +373,7 @@ class _SqResultScreenState extends State<SqResultScreen> {
 
     final String? aiText = await AiProxyHelper.generateText(
       prompt: prompt,
-      model: 'gemini-2.5-flash',
+      model: 'flash',
     );
 
     if (!mounted) return;

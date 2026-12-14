@@ -396,7 +396,7 @@ class _EqResultScreenState extends State<EqResultScreen> {
 
     final String? aiText = await AiProxyHelper.generateText(
       prompt: prompt,
-      model: 'gemini-2.5-flash',
+      model: 'flash',
     );
 
     if (!mounted) return;

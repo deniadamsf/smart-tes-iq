@@ -161,7 +161,7 @@ class _WarteggScreenState extends State<WarteggScreen> {
     final String? aiAnalysis = await AiProxyHelper.generateMultimodal(
       prompt: promptText,
       imageBytes: imageBytes,
-      model: 'gemini-2.5-flash',
+      model: 'flash',
       timeout: const Duration(seconds: 35),
     );
 

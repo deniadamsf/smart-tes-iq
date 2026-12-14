@@ -4,12 +4,12 @@ import 'dart:convert';
 import 'dart:async';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:easy_localization/easy_localization.dart'; // BARU
 import '../helpers/database_helper.dart';
 import '../helpers/credit_store.dart';
 import '../helpers/ai_proxy_helper.dart';
 import '../services/auth_service.dart';
+import '../services/iap_service.dart';
 import '../helpers/test_label_helper.dart'; // BARU
 import '../widgets/pro_certificate_sheet.dart';
 
@@ -33,11 +33,8 @@ class _ProIqDashboardScreenState extends State<ProIqDashboardScreen> {
   List<String> _completedSubTests = [];
   List<Map<String, dynamic>> _historyData = [];
 
-  final InAppPurchase _iap = InAppPurchase.instance;
-  late StreamSubscription<List<PurchaseDetails>> _iapSubscription;
-  List<ProductDetails> _products = [];
-  final String _iqProProductId = 'iq_pro_10_kredit';
-  bool _isStoreAvailable = false;
+  StreamSubscription<IapEvent>? _iapEventSub;
+  static const String _iqProProductId = IapService.iqProProductId;
 
   // List Statis berbahasa Indonesia untuk Database matching
   final List<String> _subTests = [
@@ -53,75 +50,108 @@ class _ProIqDashboardScreenState extends State<ProIqDashboardScreen> {
     super.initState();
     _loadSessionData();
 
-    final Stream<List<PurchaseDetails>> purchaseUpdated = _iap.purchaseStream;
-    _iapSubscription = purchaseUpdated.listen((purchaseDetailsList) {
-      _listenToPurchaseUpdated(purchaseDetailsList);
-    }, onDone: () {
-      _iapSubscription.cancel();
-    }, onError: (error) {
-      debugPrint("Error IAP: $error");
-    });
-
-    _loadProducts();
+    AuthService.refreshTrigger.addListener(_onGlobalRefresh);
+    IapService.instance.productsRevision.addListener(_onIapProductsChanged);
+    _iapEventSub = IapService.instance.events.listen(_onIapEvent);
+    IapService.instance.initialize();
   }
 
   @override
   void dispose() {
-    _iapSubscription.cancel();
+    AuthService.refreshTrigger.removeListener(_onGlobalRefresh);
+    IapService.instance.productsRevision.removeListener(_onIapProductsChanged);
+    _iapEventSub?.cancel();
     super.dispose();
   }
 
-  Future<void> _loadProducts() async {
-    _isStoreAvailable = await _iap.isAvailable();
-    if (!_isStoreAvailable) return;
-
-    ProductDetailsResponse response = await _iap.queryProductDetails({_iqProProductId});
-    if (!mounted) return;
-    setState(() {
-      _products = response.productDetails;
-    });
+  void _onGlobalRefresh() {
+    if (mounted) _loadSessionData();
   }
 
-  ProductDetails? _getProduct(String id) {
-    try {
-      return _products.firstWhere((p) => p.id == id);
-    } catch (_) {
-      return null;
+  void _onIapProductsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _onIapEvent(IapEvent event) {
+    _loadSessionData();
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+
+    if (event.type == IapEventType.purchased ||
+        event.type == IapEventType.restored) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('iq_pro_dashboard.msg_payment_success'.tr()),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } else if (event.type == IapEventType.pending) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('iap.msg_pending'.tr()),
+          backgroundColor: Colors.orange.shade800,
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    } else if (event.type == IapEventType.error) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('iap.msg_purchase_error'.tr()),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
     }
   }
 
-  void _listenToPurchaseUpdated(List<PurchaseDetails> purchaseDetailsList) async {
-    for (var purchaseDetails in purchaseDetailsList) {
-      if (purchaseDetails.status == PurchaseStatus.pending) {
-      } else if (purchaseDetails.status == PurchaseStatus.error) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('iq_pro_dashboard.msg_payment_cancel'.tr())));
-      } else if (purchaseDetails.status == PurchaseStatus.purchased || purchaseDetails.status == PurchaseStatus.restored) {
-        if (purchaseDetails.productID == _iqProProductId) {
-          final saldo = await CreditStore.beri(CreditStore.kIqPro, 10);
-          if (mounted) setState(() => _kreditPro = saldo);
-        }
+  Future<void> _handleManualRestore() async {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('iap.msg_checking_pending'.tr()),
+        duration: const Duration(seconds: 2),
+      ),
+    );
 
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('iq_pro_dashboard.msg_payment_success'.tr()), backgroundColor: Colors.green)
-          );
-        }
+    final res = await IapService.instance.restorePendingPurchases(silent: false);
+    if (!mounted) return;
+    await _loadSessionData();
+    if (!mounted) return;
 
-        if (purchaseDetails.pendingCompletePurchase) {
-          await _iap.completePurchase(purchaseDetails);
-        }
-      }
+    messenger.hideCurrentSnackBar();
+    if (res.restoredCount > 0) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'iap.msg_restored_success'.tr(args: [res.restoredCount.toString()]),
+          ),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } else if (res.pendingCount > 0) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'iap.msg_restored_pending'.tr(args: [res.pendingCount.toString()]),
+          ),
+          backgroundColor: Colors.orange.shade800,
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    } else {
+      messenger.showSnackBar(
+        SnackBar(content: Text('iap.msg_restored_none'.tr())),
+      );
     }
   }
 
   void _showPurchaseSheet() {
-    ProductDetails? prod = _getProduct(_iqProProductId);
+    final prod = IapService.instance.getProduct(_iqProProductId);
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => Container(
+      builder: (sheetCtx) => Container(
         padding: const EdgeInsets.all(24.0),
         decoration: const BoxDecoration(
             color: Colors.white,
@@ -173,14 +203,12 @@ class _ProIqDashboardScreenState extends State<ProIqDashboardScreen> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  if (prod != null) {
-                    final PurchaseParam purchaseParam = PurchaseParam(productDetails: prod);
-                    _iap.buyConsumable(purchaseParam: purchaseParam, autoConsume: true);
-                  } else {
+                onPressed: () async {
+                  Navigator.pop(sheetCtx);
+                  final bool ok = await IapService.instance.buyProduct(_iqProProductId);
+                  if (!ok && mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('iq_pro_dashboard.msg_store_loading'.tr()), backgroundColor: Colors.orange)
+                      SnackBar(content: Text('iq_pro_dashboard.msg_store_loading'.tr()), backgroundColor: Colors.orange),
                     );
                   }
                 },
@@ -194,7 +222,16 @@ class _ProIqDashboardScreenState extends State<ProIqDashboardScreen> {
                 child: Text('iq_pro_dashboard.btn_buy_now'.tr(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 6),
+            TextButton.icon(
+              onPressed: () {
+                Navigator.pop(sheetCtx);
+                _handleManualRestore();
+              },
+              icon: const Icon(Icons.refresh, size: 18),
+              label: Text('iap.btn_restore_pending'.tr(), textAlign: TextAlign.center),
+            ),
+            const SizedBox(height: 4),
           ],
         ),
       ),
@@ -203,6 +240,7 @@ class _ProIqDashboardScreenState extends State<ProIqDashboardScreen> {
 
   Future<void> _loadSessionData() async {
     final prefs = await SharedPreferences.getInstance();
+    final int saldo = await CreditStore.saldo(CreditStore.kIqPro);
 
     List<String> historyStrings = prefs.getStringList('iq_pro_history') ?? [];
     List<Map<String, dynamic>> parsedHistory = historyStrings
@@ -211,7 +249,7 @@ class _ProIqDashboardScreenState extends State<ProIqDashboardScreen> {
 
     if (!mounted) return;
     setState(() {
-      _kreditPro = prefs.getInt('kredit_iq_pro') ?? 0;
+      _kreditPro = saldo;
       _isSessionActive = prefs.getBool('is_pro_session_active') ?? false;
       _completedSubTests = prefs.getStringList('pro_completed_tests') ?? [];
       _historyData = parsedHistory;
@@ -257,7 +295,7 @@ class _ProIqDashboardScreenState extends State<ProIqDashboardScreen> {
 
     return AiProxyHelper.generateText(
       prompt: prompt,
-      model: 'gemini-2.5-flash',
+      model: 'flash',
     );
   }
 

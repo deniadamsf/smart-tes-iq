@@ -354,7 +354,7 @@ class _VakResultScreenState extends State<VakResultScreen> {
       setState(() => _isLoadingAI = true);
 
       try {
-        final String proxyUrl = "https://smarttesiq.cellanoma.my.id/public/gemini_proxy.php?model=gemini-2.5-flash-lite";
+        final String proxyUrl = "https://smarttesiq.cellanoma.my.id/public/gemini_proxy.php?model=lite";
         final String appSecret = "CLARA_RAHASIA_123_SUPER_AMAN";
 
         // Translasi label gaya dominan ke bahasa aktif untuk prompt AI
