@@ -922,6 +922,12 @@
     "msg_restored_none": "Tidak ada pembelian tertunda di Google Play untuk akun ini.",
     "msg_purchase_error": "Pembayaran dibatalkan atau gagal diproses. Coba lagi nanti.",
     "btn_restore_pending": "Sudah bayar tapi kredit belum masuk? Cek & Pulihkan",
-    "msg_checking_pending": "Memeriksa transaksi tertunda di Google Play..."
+    "msg_checking_pending": "Memeriksa transaksi tertunda di Google Play...",
+    "profile_wallet_title": "Saldo Kredit & Pembelian",
+    "profile_wallet_subtitle": "Saldo aktif di akun & pemulihan Google Play",
+    "profile_credit_unit": "kredit",
+    "profile_restore_hint": "Pembayaran QRIS/E-Wallet belum masuk atau baru ganti perangkat?",
+    "btn_restore_profile": "Pulihkan Pembelian",
+    "msg_restored_from_account": "Saldo kredit berhasil disinkronkan dari akun Anda!"
   }
 }

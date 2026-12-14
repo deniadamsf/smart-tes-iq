@@ -922,6 +922,12 @@
     "msg_restored_none": "No pending purchases found on Google Play for this account.",
     "msg_purchase_error": "Payment was canceled or failed. Please try again.",
     "btn_restore_pending": "Paid but credits not received? Check & Restore",
-    "msg_checking_pending": "Checking pending Google Play purchases..."
+    "msg_checking_pending": "Checking pending Google Play purchases...",
+    "profile_wallet_title": "Credit Balance & Purchases",
+    "profile_wallet_subtitle": "Active credits & Google Play purchase recovery",
+    "profile_credit_unit": "credits",
+    "profile_restore_hint": "Paid via e-wallet/bank but credits missing, or switched devices?",
+    "btn_restore_profile": "Restore Purchases",
+    "msg_restored_from_account": "Credit balance successfully synced from your account!"
   }
 }

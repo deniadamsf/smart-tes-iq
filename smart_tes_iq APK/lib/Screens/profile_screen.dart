@@ -11,13 +11,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../helpers/ai_proxy_helper.dart';
+import '../helpers/credit_store.dart';
 import '../helpers/database_helper.dart';
 import '../services/auth_service.dart';
+import '../services/iap_service.dart';
 import '../helpers/rewarded_ad_manager.dart';
 import '../helpers/test_label_helper.dart';
 import '../helpers/game_high_score_helper.dart';
 import '../widgets/iq_progress_chart_card.dart';
 import '../widgets/pro_certificate_sheet.dart';
+import '../widgets/profile_credits_card.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -29,8 +32,13 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _isLoading = true;
   bool _isSyncing = false;
+  bool _isRestoringPurchases = false;
   bool _isSharing = false;
   final GlobalKey _shareKey = GlobalKey();
+
+  int _iqProCredits = 0;
+  int _warteggCredits = 0;
+  int _eqSqCredits = 0;
 
   bool _isLoggedIn = false;
   String _userName = "";
@@ -91,7 +99,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _initializeApp() async {
     await _checkLoginStatus();
     await _loadGameHighScores();
+    await _loadCredits();
     await _loadCertificateData();
+  }
+
+  Future<void> _loadCredits() async {
+    final pro = await CreditStore.saldo(CreditStore.kIqPro);
+    final wartegg = await CreditStore.saldo(CreditStore.kWartegg);
+    final eqSq = await CreditStore.saldo(CreditStore.kEqSq);
+    if (!mounted) return;
+    setState(() {
+      _iqProCredits = pro;
+      _warteggCredits = wartegg;
+      _eqSqCredits = eqSq;
+    });
   }
 
   Future<void> _loadGameHighScores() async {
@@ -157,10 +178,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _manualSync() async {
     setState(() => _isSyncing = true);
+    await IapService.instance.restorePendingPurchases(silent: true);
     await AuthService().syncDataNow();
     final success = await AuthService().restoreDataFromServer();
     AuthService.refreshTrigger.value++;
     await _loadGameHighScores();
+    await _loadCredits();
     await _loadCertificateData();
 
     if (mounted) {
@@ -175,6 +198,68 @@ class _ProfileScreenState extends State<ProfileScreen> {
           backgroundColor: success ? Colors.green : Colors.red,
         ),
       );
+    }
+  }
+
+  Future<void> _handleRestorePurchases() async {
+    if (_isRestoringPurchases) return;
+    setState(() => _isRestoringPurchases = true);
+
+    final int beforeTotal = _iqProCredits + _warteggCredits + _eqSqCredits;
+    try {
+      final res =
+          await IapService.instance.restorePendingPurchases(silent: false);
+
+      if (_isLoggedIn) {
+        await AuthService().syncDataNow();
+        await AuthService().restoreDataFromServer();
+      }
+
+      await _loadCredits();
+      AuthService.refreshTrigger.value++;
+      final int afterTotal = _iqProCredits + _warteggCredits + _eqSqCredits;
+
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      if (res.restoredCount > 0) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'iap.msg_restored_success'.tr(
+                args: [res.restoredCount.toString()],
+              ),
+            ),
+            backgroundColor: Colors.green,
+          ),
+        );
+      } else if (afterTotal > beforeTotal) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('iap.msg_restored_from_account'.tr()),
+            backgroundColor: Colors.green,
+          ),
+        );
+      } else if (res.pendingCount > 0) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'iap.msg_restored_pending'.tr(
+                args: [res.pendingCount.toString()],
+              ),
+            ),
+            backgroundColor: Colors.orange.shade800,
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      } else {
+        messenger.showSnackBar(
+          SnackBar(content: Text('iap.msg_restored_none'.tr())),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isRestoringPurchases = false);
+      }
     }
   }
 
@@ -2137,6 +2222,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              ProfileCreditsCard(
+                                iqProCredits: _iqProCredits,
+                                warteggCredits: _warteggCredits,
+                                eqSqCredits: _eqSqCredits,
+                                isRestoring: _isRestoringPurchases,
+                                onRestorePressed: _handleRestorePurchases,
+                              ),
+                              const SizedBox(height: 22),
+
                               // 1. GRAFIK STATISTIK KECERDASAN
                               _buildSectionHeader(
                                 Icons.bar_chart_rounded,
