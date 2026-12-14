@@ -74,9 +74,29 @@
 
         .brand {
             display: flex;
-            flex-direction: column;
+            flex-direction: row;
+            align-items: center;
+            gap: 0.75rem;
             text-decoration: none;
             color: #FFFFFF;
+        }
+
+        .brand-emblem {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #0D47A1 0%, #0A1D37 100%);
+            border: 1.5px solid #B68D40;
+            overflow: hidden;
+            flex-shrink: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .brand-text {
+            display: flex;
+            flex-direction: column;
         }
 
         .brand-kicker {
@@ -424,8 +444,13 @@
     <header class="site-header">
         <div class="header-inner">
             <a class="brand" href="/">
-                <span class="brand-kicker">Official Credential Registry</span>
-                <span class="brand-name">Smart Tes IQ</span>
+                <span class="brand-emblem" aria-hidden="true">
+                    <img src="/public/logo-smart-tes-iq.png" alt="" width="42" height="42" style="width:100%;height:100%;object-fit:contain;transform:scale(1.75);">
+                </span>
+                <span class="brand-text">
+                    <span class="brand-kicker">Official Credential Registry</span>
+                    <span class="brand-name">Smart Tes IQ</span>
+                </span>
             </a>
             <nav class="header-nav" aria-label="Navigasi utama">
                 <a href="/">Beranda Aplikasi</a>

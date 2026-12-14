@@ -75,6 +75,27 @@ Future<bool> _loadSdkTestFonts() async {
     await icons.load();
   }
 
+  if (Platform.isWindows) {
+    final winDir = Platform.environment['WINDIR'] ?? r'C:\Windows';
+    final serif = FontLoader('serif');
+    bool addedSerif = false;
+    for (final name in const [
+      'georgia.ttf',
+      'georgiab.ttf',
+      'georgiai.ttf',
+      'georgiaz.ttf',
+    ]) {
+      final f = File('$winDir${sep}Fonts$sep$name');
+      if (f.existsSync()) {
+        serif.addFont(Future.value(ByteData.sublistView(f.readAsBytesSync())));
+        addedSerif = true;
+      }
+    }
+    if (addedSerif) {
+      await serif.load();
+    }
+  }
+
   return true;
 }
 
@@ -160,9 +181,18 @@ void main() {
 
     await tester.pumpAndSettle();
 
+    await tester.runAsync(() async {
+      await precacheImage(
+        const AssetImage('assets/icon.png'),
+        boundaryKey.currentContext!,
+      );
+    });
+    await tester.pumpAndSettle();
+
     expect(find.text('Budi Santoso'), findsOneWidget);
     expect(find.text('128'), findsOneWidget);
     expect(find.text('SUPERIOR'), findsOneWidget);
+    expect(find.byType(Image), findsAtLeastNWidgets(2));
 
     await tester.runAsync(() async {
       final boundary = boundaryKey.currentContext!.findRenderObject()!

@@ -197,6 +197,9 @@ class _ProCertificateSheetState extends State<_ProCertificateSheet> {
     setState(() => _isExportingPng = true);
     try {
       await _syncOnlineCredential();
+      if (mounted) {
+        await precacheImage(const AssetImage('assets/icon.png'), context);
+      }
       await Future<void>.delayed(const Duration(milliseconds: 80));
       final boundary = _certKey.currentContext?.findRenderObject()
           as RenderRepaintBoundary?;
@@ -239,6 +242,9 @@ class _ProCertificateSheetState extends State<_ProCertificateSheet> {
     setState(() => _isExportingPdf = true);
     try {
       await _syncOnlineCredential();
+      if (mounted) {
+        await precacheImage(const AssetImage('assets/icon.png'), context);
+      }
       await Future<void>.delayed(const Duration(milliseconds: 80));
       final boundary = _certKey.currentContext?.findRenderObject()
           as RenderRepaintBoundary?;
@@ -307,9 +313,30 @@ class _ProCertificateSheetState extends State<_ProCertificateSheet> {
           const SizedBox(height: 10),
           Row(
             children: [
-              const Icon(
-                Icons.workspace_premium_rounded,
-                color: Color(0xFFB8860B),
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xFF0A1D37),
+                  border: Border.all(
+                    color: const Color(0xFFB68D40),
+                    width: 1.4,
+                  ),
+                ),
+                child: ClipOval(
+                  child: Transform.scale(
+                    scale: 1.82,
+                    child: Image.asset(
+                      'assets/icon.png',
+                      width: 24,
+                      height: 24,
+                      color: Colors.white,
+                      colorBlendMode: BlendMode.srcIn,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(

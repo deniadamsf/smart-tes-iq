@@ -904,6 +904,15 @@
     "status_verified_online": "Terverifikasi Online • {}",
     "status_registering": "Mendaftarkan kode verifikasi online...",
     "status_offline": "Mode Offline (kode online otomatis dibuat saat terhubung internet)",
-    "verified_stamp": "VERIFIED"
+    "verified_stamp": "VERIFIED",
+    "cert_title_main": "SERTIFIKAT HASIL TES IQ",
+    "cert_subtitle": "TES KOMPREHENSIF PRO  •  EVALUASI KOGNITIF TERSTANDAR",
+    "citation_line": "Telah menyelesaikan seluruh rangkaian 5 modul evaluasi kognitif Tes IQ Komprehensif PRO secara resmi dengan pencapaian sebagai berikut:",
+    "status_label": "Status Kredensial",
+    "status_verified_short": "TERVERIFIKASI",
+    "col_module": "MODUL KOGNITIF",
+    "col_score": "SKOR",
+    "col_accuracy": "AKURASI",
+    "col_index": "INDEKS"
   }
 }

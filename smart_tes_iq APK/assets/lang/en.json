@@ -904,6 +904,15 @@
     "status_verified_online": "Verified Online • {}",
     "status_registering": "Registering online verification code...",
     "status_offline": "Offline Mode (online code will be generated when connected)",
-    "verified_stamp": "VERIFIED"
+    "verified_stamp": "VERIFIED",
+    "cert_title_main": "OFFICIAL IQ TEST CERTIFICATE",
+    "cert_subtitle": "COMPREHENSIVE PRO  •  STANDARDIZED COGNITIVE ASSESSMENT",
+    "citation_line": "Has officially completed all 5 standardized cognitive assessment modules of the Comprehensive PRO IQ Test with the following verified results:",
+    "status_label": "Credential Status",
+    "status_verified_short": "VERIFIED",
+    "col_module": "COGNITIVE MODULE",
+    "col_score": "SCORE",
+    "col_accuracy": "ACCURACY",
+    "col_index": "INDEX"
   }
 }
