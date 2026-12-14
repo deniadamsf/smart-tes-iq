@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CertificateController;
 use App\Http\Controllers\DailyChallengeController;
 use App\Http\Controllers\LeaderboardController;
 use App\Http\Controllers\SyncController;
@@ -40,3 +41,6 @@ Route::middleware('auth:sanctum')->group(function () {
 // Papan Top IQ Daily & Top 50 Asah Otak dapat diakses publik (dengan opsional auth sanctum)
 Route::get('/leaderboard/top-daily', [LeaderboardController::class, 'topDaily']);
 Route::get('/leaderboard/games', [LeaderboardController::class, 'games']);
+
+// Pendaftaran & pembaruan kredensial sertifikat PRO IQ untuk QR verifikasi online
+Route::post('/certificates/issue', [CertificateController::class, 'issue']);

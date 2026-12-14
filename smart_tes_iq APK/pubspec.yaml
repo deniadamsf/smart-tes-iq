@@ -54,6 +54,7 @@ dependencies:
   in_app_purchase: ^3.3.0
   in_app_review: ^2.0.11
   url_launcher: ^6.3.0
+  qr: ^4.0.0
 
 dev_dependencies:
   flutter_test:

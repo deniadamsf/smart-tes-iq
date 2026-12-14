@@ -898,6 +898,12 @@
     "btn_export_pdf": "Bagikan / Simpan PDF",
     "share_text": "Sertifikat Hasil Tes IQ Komprehensif PRO — {} | Skor IQ: {} ({}). Dianalisa oleh Smart Tes IQ.",
     "export_fail": "Gagal mengekspor sertifikat: {}",
-    "disclaimer": "Sertifikat ini diterbitkan secara otomatis oleh aplikasi Smart Tes IQ berdasarkan hasil pengerjaan 5 modul kognitif terstandar untuk keperluan edukasi & pengembangan diri."
+    "disclaimer": "Sertifikat ini diterbitkan secara otomatis oleh aplikasi Smart Tes IQ berdasarkan hasil pengerjaan 5 modul kognitif terstandar untuk keperluan edukasi & pengembangan diri.",
+    "qr_scan_label": "SCAN VERIFIKASI",
+    "qr_verify_desc": "Kredensial digital pengganti tanda tangan basah. Pindai QR Code atau cek keaslian sertifikat secara online di:",
+    "status_verified_online": "Terverifikasi Online • {}",
+    "status_registering": "Mendaftarkan kode verifikasi online...",
+    "status_offline": "Mode Offline (kode online otomatis dibuat saat terhubung internet)",
+    "verified_stamp": "VERIFIED"
   }
 }

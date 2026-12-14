@@ -11,10 +11,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/certificate_pdf_helper.dart';
 import '../helpers/database_helper.dart';
-import '../helpers/test_label_helper.dart';
+import '../services/certificate_service.dart';
+import 'pro_certificate_canvas.dart';
 
-/// Menampilkan modal pratinjau Sertifikat Hasil Tes IQ PRO beserta tombol
-/// ekspor ke Gambar (PNG) dan Dokumen (PDF).
+/// Menampilkan modal pratinjau Sertifikat Hasil Tes IQ PRO (Background motif,
+/// stempel VERIFIED, dan QR Code verifikasi online) beserta tombol ekspor PNG/PDF.
 Future<void> showProCertificateSheet(
   BuildContext context, {
   required int iqScore,
@@ -65,19 +66,19 @@ class _ProCertificateSheet extends StatefulWidget {
 }
 
 class _ProCertificateSheetState extends State<_ProCertificateSheet> {
-  static const List<String> _proSubTests = [
-    'Analogi Verbal (PRO)',
-    'Deret Angka (PRO)',
-    'Penalaran Logis (PRO)',
-    'Spasial (Gambar) (PRO)',
-    'Klasifikasi Gambar (PRO)',
-  ];
-
   final GlobalKey _certKey = GlobalKey();
   late final TextEditingController _nameController;
+
   List<Map<String, dynamic>> _moduleScores = [];
   int _resolvedCorrect = 0;
   int _resolvedTotalQ = 0;
+
+  late String _certCode;
+  String _verifyUrl = 'https://smarttesiq.cellanoma.my.id/verify';
+  bool _isVerifiedOnline = false;
+  bool _isRegistering = true;
+  String _lastSyncedName = '';
+
   bool _isExportingPng = false;
   bool _isExportingPdf = false;
 
@@ -86,6 +87,10 @@ class _ProCertificateSheetState extends State<_ProCertificateSheet> {
     super.initState();
     _resolvedCorrect = widget.totalCorrect;
     _resolvedTotalQ = widget.totalQuestions;
+    _certCode = CertificateService.localFallbackCode(
+      widget.testDate,
+      widget.iqScore,
+    );
     final seedName = (widget.initialParticipantName ?? '').trim();
     _nameController = TextEditingController(text: seedName);
     _initData();
@@ -108,40 +113,32 @@ class _ProCertificateSheetState extends State<_ProCertificateSheet> {
 
     if (widget.initialModuleScores != null &&
         widget.initialModuleScores!.isNotEmpty) {
-      if (mounted) {
-        setState(() {
-          _moduleScores = widget.initialModuleScores!
-              .map((e) => Map<String, dynamic>.from(e))
-              .toList();
-        });
+      _moduleScores = widget.initialModuleScores!
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    } else {
+      final dbResults = await DatabaseHelper.instance.getAllTestResults();
+      final List<Map<String, dynamic>> collected = [];
+      int sumCorrect = 0;
+      int sumTotal = 0;
+
+      for (final testName in ProCertificateCanvas.defaultSubTests) {
+        final matches =
+            dbResults.where((r) => r['test_name'] == testName).toList();
+        if (matches.isNotEmpty) {
+          final latest = matches.reduce(
+            (a, b) => ((a['id'] as int? ?? 0) >= (b['id'] as int? ?? 0)) ? a : b,
+          );
+          final int score = latest['score'] as int? ?? 0;
+          final int total = latest['total_questions'] as int? ?? 0;
+          sumCorrect += score;
+          sumTotal += total;
+          collected.add({'name': testName, 'score': score, 'total': total});
+        } else {
+          collected.add({'name': testName, 'score': 0, 'total': 0});
+        }
       }
-      return;
-    }
 
-    // Muat skor sub-tes PRO terbaru dari SQLite bila tidak dipasok dari history.
-    final dbResults = await DatabaseHelper.instance.getAllTestResults();
-    final List<Map<String, dynamic>> collected = [];
-    int sumCorrect = 0;
-    int sumTotal = 0;
-
-    for (final testName in _proSubTests) {
-      final matches = dbResults.where((r) => r['test_name'] == testName).toList();
-      if (matches.isNotEmpty) {
-        final latest = matches.reduce(
-          (a, b) => ((a['id'] as int? ?? 0) >= (b['id'] as int? ?? 0)) ? a : b,
-        );
-        final int score = latest['score'] as int? ?? 0;
-        final int total = latest['total_questions'] as int? ?? 0;
-        sumCorrect += score;
-        sumTotal += total;
-        collected.add({'name': testName, 'score': score, 'total': total});
-      } else {
-        collected.add({'name': testName, 'score': 0, 'total': 0});
-      }
-    }
-
-    if (!mounted) return;
-    setState(() {
       _moduleScores = collected;
       if (_resolvedCorrect <= 0 && sumCorrect > 0) {
         _resolvedCorrect = sumCorrect;
@@ -149,23 +146,13 @@ class _ProCertificateSheetState extends State<_ProCertificateSheet> {
       if (_resolvedTotalQ <= 0 && sumTotal > 0) {
         _resolvedTotalQ = sumTotal;
       }
-    });
-  }
+    }
 
-  String _formatDate(DateTime dt) {
-    return '${dt.day.toString().padLeft(2, '0')}/'
-        '${dt.month.toString().padLeft(2, '0')}/'
-        '${dt.year} • '
-        '${dt.hour.toString().padLeft(2, '0')}:'
-        '${dt.minute.toString().padLeft(2, '0')}';
-  }
+    if (mounted) {
+      setState(() {});
+    }
 
-  String _certificateId() {
-    final dt = widget.testDate;
-    final ymd = '${dt.year}'
-        '${dt.month.toString().padLeft(2, '0')}'
-        '${dt.day.toString().padLeft(2, '0')}';
-    return 'STIQ-PRO-$ymd-${widget.iqScore}';
+    await _syncOnlineCredential();
   }
 
   String _displayParticipantName() {
@@ -173,11 +160,44 @@ class _ProCertificateSheetState extends State<_ProCertificateSheet> {
     return typed.isNotEmpty ? typed : 'pro_cert.default_participant'.tr();
   }
 
+  Future<void> _syncOnlineCredential() async {
+    final currentName = _displayParticipantName();
+    if (_isVerifiedOnline && currentName == _lastSyncedName) {
+      return;
+    }
+
+    if (mounted) {
+      setState(() => _isRegistering = true);
+    }
+
+    final issued = await CertificateService.issueOrUpdate(
+      participantName: currentName,
+      iqScore: widget.iqScore,
+      iqCategory: widget.iqCategory,
+      totalCorrect: _resolvedCorrect,
+      totalQuestions: _resolvedTotalQ,
+      testDate: widget.testDate,
+      moduleScores: _moduleScores,
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _certCode = issued.certCode;
+      _verifyUrl = issued.verifyUrl;
+      _isVerifiedOnline = issued.isVerifiedOnline;
+      _isRegistering = false;
+      if (issued.isVerifiedOnline) {
+        _lastSyncedName = currentName;
+      }
+    });
+  }
+
   Future<void> _exportPng() async {
     if (_isExportingPng || _isExportingPdf) return;
     setState(() => _isExportingPng = true);
     try {
-      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await _syncOnlineCredential();
+      await Future<void>.delayed(const Duration(milliseconds: 80));
       final boundary = _certKey.currentContext?.findRenderObject()
           as RenderRepaintBoundary?;
       if (boundary == null) throw Exception('Canvas sertifikat belum siap');
@@ -218,7 +238,8 @@ class _ProCertificateSheetState extends State<_ProCertificateSheet> {
     if (_isExportingPng || _isExportingPdf) return;
     setState(() => _isExportingPdf = true);
     try {
-      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await _syncOnlineCredential();
+      await Future<void>.delayed(const Duration(milliseconds: 80));
       final boundary = _certKey.currentContext?.findRenderObject()
           as RenderRepaintBoundary?;
       if (boundary == null) throw Exception('Canvas sertifikat belum siap');
@@ -283,12 +304,12 @@ class _ProCertificateSheetState extends State<_ProCertificateSheet> {
               borderRadius: BorderRadius.circular(10),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Row(
             children: [
               const Icon(
                 Icons.workspace_premium_rounded,
-                color: Color(0xFFD97706),
+                color: Color(0xFFB8860B),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -297,7 +318,7 @@ class _ProCertificateSheetState extends State<_ProCertificateSheet> {
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF0D47A1),
+                    color: Color(0xFF0B2447),
                   ),
                 ),
               ),
@@ -307,7 +328,7 @@ class _ProCertificateSheetState extends State<_ProCertificateSheet> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           TextField(
             controller: _nameController,
             onChanged: (_) => setState(() {}),
@@ -331,19 +352,92 @@ class _ProCertificateSheetState extends State<_ProCertificateSheet> {
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: _isVerifiedOnline
+                  ? const Color(0xFFECFDF5)
+                  : (_isRegistering
+                      ? const Color(0xFFEFF6FF)
+                      : const Color(0xFFFFFBEB)),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: _isVerifiedOnline
+                    ? const Color(0xFF86EFAC)
+                    : (_isRegistering
+                        ? const Color(0xFFBFDBFE)
+                        : const Color(0xFFFDE68A)),
+              ),
+            ),
+            child: Row(
+              children: [
+                if (_isRegistering)
+                  const SizedBox(
+                    width: 13,
+                    height: 13,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  Icon(
+                    _isVerifiedOnline
+                        ? Icons.verified_rounded
+                        : Icons.cloud_off_rounded,
+                    size: 15,
+                    color: _isVerifiedOnline
+                        ? const Color(0xFF15803D)
+                        : const Color(0xFFB45309),
+                  ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _isRegistering
+                        ? 'pro_cert.status_registering'.tr()
+                        : (_isVerifiedOnline
+                            ? 'pro_cert.status_verified_online'
+                                .tr(args: [_certCode])
+                            : 'pro_cert.status_offline'.tr()),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: _isVerifiedOnline
+                          ? const Color(0xFF14532D)
+                          : (_isRegistering
+                              ? const Color(0xFF1E40AF)
+                              : const Color(0xFF92400E)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
           Expanded(
             child: Center(
               child: FittedBox(
                 fit: BoxFit.contain,
                 child: RepaintBoundary(
                   key: _certKey,
-                  child: _buildCertificateCanvas(langCode),
+                  child: ProCertificateCanvas(
+                    participantName: _displayParticipantName(),
+                    iqScore: widget.iqScore,
+                    iqCategory: widget.iqCategory,
+                    totalCorrect: _resolvedCorrect,
+                    totalQuestions: _resolvedTotalQ,
+                    testDate: widget.testDate,
+                    certCode: _certCode,
+                    verifyUrl: _verifyUrl,
+                    moduleScores: _moduleScores,
+                    langCode: langCode,
+                  ),
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
@@ -362,8 +456,8 @@ class _ProCertificateSheetState extends State<_ProCertificateSheet> {
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF0D47A1),
-                    side: const BorderSide(color: Color(0xFF0D47A1)),
+                    foregroundColor: const Color(0xFF0B2447),
+                    side: const BorderSide(color: Color(0xFF0B2447)),
                     backgroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
@@ -392,7 +486,7 @@ class _ProCertificateSheetState extends State<_ProCertificateSheet> {
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0D47A1),
+                    backgroundColor: const Color(0xFF0B2447),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
@@ -404,348 +498,6 @@ class _ProCertificateSheetState extends State<_ProCertificateSheet> {
             ],
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildCertificateCanvas(String langCode) {
-    final List<Map<String, dynamic>> modules = _moduleScores.isNotEmpty
-        ? _moduleScores
-        : _proSubTests
-            .map((name) => <String, dynamic>{'name': name, 'score': 0, 'total': 0})
-            .toList();
-
-    final String accuracyText = _resolvedTotalQ > 0
-        ? '$_resolvedCorrect / $_resolvedTotalQ (${((_resolvedCorrect / _resolvedTotalQ) * 100).round()}%)'
-        : '-';
-
-    return Container(
-      width: 680,
-      height: 960,
-      color: const Color(0xFFFCFDFF),
-      padding: const EdgeInsets.all(22),
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border.all(color: const Color(0xFF0D47A1), width: 6),
-        ),
-        padding: const EdgeInsets.all(6),
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border.all(color: const Color(0xFFD97706), width: 2),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 34, vertical: 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Header Resmi
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0D47A1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(
-                          Icons.psychology_rounded,
-                          color: Color(0xFFFFCA28),
-                          size: 30,
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          'pro_cert.brand_title'.tr(),
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 2.2,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'pro_cert.cert_title'.tr(),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.0,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Nomor Sertifikat & Tanggal
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    '${'pro_cert.cert_id_label'.tr()}: ${_certificateId()}',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF475569),
-                    ),
-                  ),
-                  Text(
-                    '${'pro_cert.date_label'.tr()}: ${_formatDate(widget.testDate)}',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF475569),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-
-              // Nama Peserta
-              Text(
-                'pro_cert.awarded_to'.tr(),
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.8,
-                  color: Color(0xFF64748B),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                _displayParticipantName(),
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
-              Center(
-                child: Container(
-                  margin: const EdgeInsets.only(top: 6),
-                  width: 320,
-                  height: 2,
-                  color: const Color(0xFFD97706),
-                ),
-              ),
-              const SizedBox(height: 22),
-
-              // Kotak Skor IQ Utama
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: const Color(0xFF0D47A1).withValues(alpha: 0.25),
-                    width: 1.5,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 5,
-                      child: Column(
-                        children: [
-                          Text(
-                            'pro_cert.iq_score_label'.tr(),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1.4,
-                              color: Color(0xFF475569),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${widget.iqScore}',
-                            style: const TextStyle(
-                              fontSize: 66,
-                              fontWeight: FontWeight.w900,
-                              color: Color(0xFF0D47A1),
-                              height: 1.05,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      width: 1.5,
-                      height: 82,
-                      color: const Color(0xFFCBD5E1),
-                    ),
-                    const SizedBox(width: 22),
-                    Expanded(
-                      flex: 7,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'pro_cert.classification_label'.tr(),
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFD97706),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              widget.iqCategory.toUpperCase(),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'pro_cert.accuracy_label'.tr(args: [accuracyText]),
-                            style: const TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF1E293B),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Rincian 5 Modul Kognitif
-              Text(
-                'pro_cert.breakdown_title'.tr(),
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xFF0D47A1),
-                  letterSpacing: 0.5,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFE2E8F0), width: 1.5),
-                ),
-                child: Column(
-                  children: List.generate(modules.length, (idx) {
-                    final mod = modules[idx];
-                    final String rawName = (mod['name'] ?? '').toString();
-                    final int score = mod['score'] as int? ?? 0;
-                    final int total = mod['total'] as int? ?? 0;
-                    final double ratio =
-                        total > 0 ? (score / total).clamp(0.0, 1.0) : 0.0;
-                    final String label = getLocalizedTestLabel(rawName, langCode);
-                    final String valueText = total > 0
-                        ? '$score / $total (${(ratio * 100).round()}%)'
-                        : '—';
-
-                    return Padding(
-                      padding: EdgeInsets.only(
-                        bottom: idx == modules.length - 1 ? 0 : 14,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  label,
-                                  style: const TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF1E293B),
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                valueText,
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFF0D47A1),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: LinearProgressIndicator(
-                              value: ratio,
-                              minHeight: 8,
-                              backgroundColor: const Color(0xFFE2E8F0),
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                ratio >= 0.75
-                                    ? const Color(0xFF16A34A)
-                                    : (ratio >= 0.5
-                                        ? const Color(0xFF0D47A1)
-                                        : const Color(0xFFD97706)),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
-                ),
-              ),
-              const Spacer(),
-
-              // Footer & Disclaimer
-              const Divider(color: Color(0xFFCBD5E1)),
-              const SizedBox(height: 8),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  const Icon(
-                    Icons.verified_rounded,
-                    color: Color(0xFF0D47A1),
-                    size: 28,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'pro_cert.disclaimer'.tr(),
-                      style: const TextStyle(
-                        fontSize: 11,
-                        height: 1.4,
-                        color: Color(0xFF64748B),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
