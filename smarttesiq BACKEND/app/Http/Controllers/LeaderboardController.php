@@ -53,6 +53,19 @@ class LeaderboardController extends Controller
 
     private const TOP_PRO = 50;
 
+    private const TOP_GAMES = 50;
+
+    private const KUNCI_GAME_ASAH_OTAK = [
+        'anagram',
+        'stroop',
+        'math_rush',
+        'memory_match',
+        'sudoku',
+    ];
+
+    /** Batas kewarasan rekor per game agar konsisten dengan SyncController. */
+    private const REKOR_GAME_MAKS = 100000;
+
     /** Sama dengan batas kolom `users.display_name`. */
     private const MAKS_NAMA = 24;
 
@@ -432,6 +445,153 @@ class LeaderboardController extends Controller
                 'total_wins' => $myWins,
             ],
         ]);
+    }
+
+    // =====================================================================
+    // GET /api/leaderboard/games (TOP 50 ASAH OTAK)
+    // =====================================================================
+
+    /**
+     * Papan peringkat Top 50 Player untuk permainan Asah Otak.
+     *
+     * Mendukung parameter opsional `?game=all|anagram|stroop|math_rush|memory_match|sudoku`.
+     * Menyertakan posisi `me.rank` dari total `participants` bahkan jika
+     * user berada di luar 50 besar, untuk memotivasi user mengejar Top 50.
+     */
+    public function games(Request $request): JsonResponse
+    {
+        $user = $request->user('sanctum') ?? $request->user();
+        $gameParam = strtolower(trim((string) $request->query('game', 'all')));
+        $game = in_array($gameParam, self::KUNCI_GAME_ASAH_OTAK, true) ? $gameParam : 'all';
+
+        $visibleUsers = User::query()
+            ->where('sembunyi_dari_papan', false)
+            ->whereNotNull('game_high_scores')
+            ->get(['id', 'name', 'display_name', 'game_high_scores']);
+
+        $ranked = [];
+        foreach ($visibleUsers as $u) {
+            $scores = self::bersihkanSkorGame($u->game_high_scores);
+            $gamesPlayed = 0;
+            $totalScore = 0;
+            foreach (self::KUNCI_GAME_ASAH_OTAK as $k) {
+                $val = $scores[$k];
+                if ($val > 0) {
+                    $gamesPlayed++;
+                    $totalScore += $val;
+                }
+            }
+
+            $boardScore = $game === 'all' ? $totalScore : ($scores[$game] ?? 0);
+            if ($boardScore <= 0) {
+                continue;
+            }
+
+            $ranked[] = [
+                'user_id' => (int) $u->id,
+                'display_name' => self::namaPapan($u->display_name, $u->name),
+                'score' => $boardScore,
+                'total_score' => $totalScore,
+                'games_played' => $gamesPlayed,
+                'scores' => $scores,
+            ];
+        }
+
+        usort($ranked, function (array $a, array $b) {
+            if ($b['score'] !== $a['score']) {
+                return $b['score'] <=> $a['score'];
+            }
+            if ($b['games_played'] !== $a['games_played']) {
+                return $b['games_played'] <=> $a['games_played'];
+            }
+
+            return $a['user_id'] <=> $b['user_id'];
+        });
+
+        $totalParticipants = count($ranked);
+        $topSlice = array_slice($ranked, 0, self::TOP_GAMES);
+        $top50MinScore = ! empty($topSlice) ? (int) end($topSlice)['score'] : 0;
+
+        $top = [];
+        foreach ($topSlice as $idx => $row) {
+            $saya = $user ? ($row['user_id'] === (int) $user->id) : false;
+            $top[] = [
+                'rank' => $idx + 1,
+                'display_name' => $row['display_name'],
+                'score' => (int) $row['score'],
+                'games_played' => (int) $row['games_played'],
+                'saya' => $saya,
+            ];
+        }
+
+        $me = null;
+        if ($user) {
+            $myScores = self::bersihkanSkorGame($user->game_high_scores);
+            $myGamesPlayed = 0;
+            $myTotalScore = 0;
+            foreach (self::KUNCI_GAME_ASAH_OTAK as $k) {
+                if ($myScores[$k] > 0) {
+                    $myGamesPlayed++;
+                    $myTotalScore += $myScores[$k];
+                }
+            }
+            $myBoardScore = $game === 'all' ? $myTotalScore : ($myScores[$game] ?? 0);
+
+            $myRank = null;
+            if ($myBoardScore > 0) {
+                $higherCount = 0;
+                foreach ($ranked as $r) {
+                    if ($r['score'] > $myBoardScore) {
+                        $higherCount++;
+                    } else {
+                        break;
+                    }
+                }
+                $myRank = $higherCount + 1;
+            }
+
+            $me = [
+                'rank' => $myRank,
+                'score' => (int) $myBoardScore,
+                'total_score' => (int) $myTotalScore,
+                'games_played' => (int) $myGamesPlayed,
+                'scores' => $myScores,
+            ];
+        }
+
+        return response()->json([
+            'status' => 'ok',
+            'terverifikasi' => false,
+            'papan' => 'games',
+            'game' => $game,
+            'participants' => $totalParticipants,
+            'top_50_min_score' => $top50MinScore,
+            'display_name' => $user?->display_name,
+            'nama_tampil' => $user ? self::namaPapan($user->display_name, $user->name) : null,
+            'nama_otomatis' => $user ? self::pakaiNamaAkun($user->display_name) : false,
+            'sembunyi' => (bool) ($user?->sembunyi_dari_papan ?? false),
+            'top' => $top,
+            'me' => $me,
+        ]);
+    }
+
+    /**
+     * Normalisasi peta skor game Asah Otak milik user.
+     *
+     * @return array<string, int>
+     */
+    private static function bersihkanSkorGame(mixed $rawScores): array
+    {
+        $input = is_array($rawScores) ? $rawScores : [];
+        $hasil = [];
+        foreach (self::KUNCI_GAME_ASAH_OTAK as $kunci) {
+            $val = isset($input[$kunci]) && is_numeric($input[$kunci])
+                ? max(0, min((int) $input[$kunci], self::REKOR_GAME_MAKS))
+                : 0;
+            $hasil[$kunci] = $val;
+        }
+
+        return $hasil;
     }
 
     /**

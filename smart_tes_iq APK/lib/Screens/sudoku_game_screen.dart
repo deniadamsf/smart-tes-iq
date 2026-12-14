@@ -23,6 +23,7 @@ class _SudokuGameScreenState extends State<SudokuGameScreen> {
 
   int _score = 0;
   int _highScore = 0;
+  int _initialHighScore = 0;
   bool _isNewRecord = false;
 
   int _lives = 3;
@@ -64,6 +65,7 @@ class _SudokuGameScreenState extends State<SudokuGameScreen> {
     if (mounted) {
       setState(() {
         _highScore = best;
+        _initialHighScore = best;
       });
     }
   }
@@ -164,12 +166,13 @@ class _SudokuGameScreenState extends State<SudokuGameScreen> {
   int _pointsPerCell() {
     if (_difficulty == 'hard') return 30;
     if (_difficulty == 'medium') return 20;
-    return 15;
+    return 10;
   }
 
   void _startGame() {
     RewardedAdManager.loadAd();
     setState(() {
+      _initialHighScore = _highScore;
       _score = 0;
       _lives = 3;
       _timeLeft = 600;
@@ -204,6 +207,7 @@ class _SudokuGameScreenState extends State<SudokuGameScreen> {
     final isNew = await GameHighScoreHelper.updateHighScore(
       GameHighScoreHelper.kSudoku,
       _score,
+      baselineBest: _initialHighScore,
     );
     final best = await GameHighScoreHelper.getHighScore(
       GameHighScoreHelper.kSudoku,
@@ -214,7 +218,7 @@ class _SudokuGameScreenState extends State<SudokuGameScreen> {
       _isGameOver = true;
       _isVictory = false;
       _highScore = best;
-      if (isNew) _isNewRecord = true;
+      _isNewRecord = isNew;
     });
   }
 
@@ -231,6 +235,7 @@ class _SudokuGameScreenState extends State<SudokuGameScreen> {
     final isNew = await GameHighScoreHelper.updateHighScore(
       GameHighScoreHelper.kSudoku,
       finalScore,
+      baselineBest: _initialHighScore,
     );
     final best = await GameHighScoreHelper.getHighScore(
       GameHighScoreHelper.kSudoku,
@@ -242,7 +247,7 @@ class _SudokuGameScreenState extends State<SudokuGameScreen> {
       _isGameOver = false;
       _isVictory = true;
       _highScore = best;
-      if (isNew) _isNewRecord = true;
+      _isNewRecord = isNew;
     });
   }
 
@@ -323,9 +328,6 @@ class _SudokuGameScreenState extends State<SudokuGameScreen> {
     _selectedRow = targetR;
     _selectedCol = targetC;
     _score += _pointsPerCell();
-    if (_score > _highScore) {
-      _highScore = _score;
-    }
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -399,9 +401,6 @@ class _SudokuGameScreenState extends State<SudokuGameScreen> {
         _notes[r][c].clear();
         _clearRelatedNotes(r, c, num);
         _score += _pointsPerCell();
-        if (_score > _highScore) {
-          _highScore = _score;
-        }
       });
 
       if (_isBoardComplete()) {
@@ -578,7 +577,7 @@ class _SudokuGameScreenState extends State<SudokuGameScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    'game_menu.new_record'.tr(),
+                    'game_menu.new_high_score'.tr(),
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
@@ -587,7 +586,7 @@ class _SudokuGameScreenState extends State<SudokuGameScreen> {
                   ),
                 ),
               Text(
-                'sudoku.final_score'.tr(),
+                'sudoku.final_score_label'.tr(),
                 style: const TextStyle(fontSize: 16, color: Colors.grey),
               ),
               Text(
@@ -714,7 +713,7 @@ class _SudokuGameScreenState extends State<SudokuGameScreen> {
                 child: Text(
                   showResult
                       ? 'sudoku.btn_play_again'.tr()
-                      : 'game_menu.btn_start'.tr(),
+                      : 'sudoku.btn_start'.tr(),
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -734,6 +733,18 @@ class _SudokuGameScreenState extends State<SudokuGameScreen> {
     bool isDarkMode,
   ) {
     final bool isSelected = _difficulty == value;
+    String mainLabel = label;
+    String subLabel = '';
+    final int parenIndex = label.indexOf('(');
+    if (parenIndex != -1) {
+      mainLabel = label.substring(0, parenIndex).trim();
+      subLabel = label
+          .substring(parenIndex)
+          .replaceAll('(', '')
+          .replaceAll(')', '')
+          .trim();
+    }
+
     return Expanded(
       child: InkWell(
         onTap: () {
@@ -741,31 +752,65 @@ class _SudokuGameScreenState extends State<SudokuGameScreen> {
             _difficulty = value;
           });
         },
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
           decoration: BoxDecoration(
             color: isSelected
                 ? Colors.indigo
                 : (isDarkMode ? const Color(0xFF1E293B) : Colors.white),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: isSelected
                   ? Colors.indigo
                   : Colors.grey.withValues(alpha: 0.3),
               width: 1.5,
             ),
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: Colors.indigo.withValues(alpha: 0.25),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ]
+                : null,
           ),
           alignment: Alignment.center,
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: isSelected
-                  ? Colors.white
-                  : (isDarkMode ? Colors.white70 : Colors.black87),
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                mainLabel,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: isSelected
+                      ? Colors.white
+                      : (isDarkMode ? Colors.white : const Color(0xFF1E293B)),
+                ),
+              ),
+              if (subLabel.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  subLabel,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: isSelected
+                        ? Colors.white.withValues(alpha: 0.9)
+                        : (isDarkMode ? Colors.white60 : Colors.grey.shade600),
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ),
@@ -789,7 +834,7 @@ class _SudokuGameScreenState extends State<SudokuGameScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${'sudoku.score'.tr()} $_score',
+                    'sudoku.score'.tr(args: [_score.toString()]),
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -798,7 +843,9 @@ class _SudokuGameScreenState extends State<SudokuGameScreen> {
                   ),
                   if (_highScore > 0)
                     Text(
-                      'Best: $_highScore',
+                      'game_menu.high_score_badge'.tr(
+                        args: [_highScore.toString()],
+                      ),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,

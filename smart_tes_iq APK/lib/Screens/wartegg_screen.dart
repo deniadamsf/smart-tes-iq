@@ -1,13 +1,14 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
-import 'dart:convert';
-import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:signature/signature.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:easy_localization/easy_localization.dart'; // BARU: Untuk terjemahan
+import '../helpers/ai_proxy_helper.dart';
 import '../helpers/database_helper.dart';
 import '../services/auth_service.dart';
 
@@ -32,6 +33,9 @@ class _WarteggScreenState extends State<WarteggScreen> {
   int _currentIndex = 0;
   bool _isProcessing = false;
   bool _isFinished = false;
+  bool _aiFailed = false;
+  bool _isSavingFallback = false;
+  Uint8List? _lastMergedImage;
 
   late Timer _timer;
   int _timeRemaining = 20 * 60;
@@ -126,72 +130,110 @@ class _WarteggScreenState extends State<WarteggScreen> {
   }
 
   Future<void> _mergeAndProcessImages() async {
-    setState(() => _isProcessing = true);
+    setState(() {
+      _isProcessing = true;
+      _aiFailed = false;
+    });
     try {
-      await Future.delayed(const Duration(milliseconds: 500));
-      RenderRepaintBoundary boundary = _globalKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
-      ui.Image image = await boundary.toImage(pixelRatio: 2.0);
-      ByteData? byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-      Uint8List finalMergedImage = byteData!.buffer.asUint8List();
+      Uint8List? merged = _lastMergedImage;
+      if (merged == null) {
+        await Future.delayed(const Duration(milliseconds: 500));
+        RenderRepaintBoundary boundary = _globalKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
+        ui.Image image = await boundary.toImage(pixelRatio: 2.0);
+        ByteData? byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+        merged = byteData!.buffer.asUint8List();
+        _lastMergedImage = merged;
+      }
 
-      await _analyzeWithGemini(finalMergedImage);
+      await _analyzeWithGemini(merged);
     } catch (e) {
-      setState(() => _isProcessing = false);
+      if (!mounted) return;
+      setState(() {
+        _isProcessing = false;
+        _aiFailed = true;
+      });
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('wartegg.msg_process_fail'.tr(args: [e.toString()]))));
     }
   }
 
   Future<void> _analyzeWithGemini(Uint8List imageBytes) async {
-    try {
-      final String proxyUrl = "https://smarttesiq.cellanoma.my.id/public/gemini_proxy.php?model=gemini-2.5-flash";
-      final String appSecret = "CLARA_RAHASIA_123_SUPER_AMAN";
+    final String promptText = 'wartegg.prompt_ai'.tr();
+    final String? aiAnalysis = await AiProxyHelper.generateMultimodal(
+      prompt: promptText,
+      imageBytes: imageBytes,
+      model: 'gemini-2.5-flash',
+      timeout: const Duration(seconds: 35),
+    );
 
-      final String promptText = 'wartegg.prompt_ai'.tr();
+    if (!mounted) return;
 
-      final String base64Image = base64Encode(imageBytes);
-
-      final response = await http.post(
-        Uri.parse(proxyUrl),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $appSecret',
-        },
-        body: jsonEncode({
-          "contents": [{
-            "parts": [
-              {"text": promptText},
-              {
-                "inlineData": {
-                  "mimeType": "image/png",
-                  "data": base64Image
-                }
-              }
-            ]
-          }]
-        }),
+    if (aiAnalysis != null) {
+      setState(() {
+        _isProcessing = false;
+        _aiFailed = false;
+      });
+      _showAIResultDialog(imageBytes, aiAnalysis);
+    } else {
+      setState(() {
+        _isProcessing = false;
+        _aiFailed = true;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('wartegg.ai_fallback_notice'.tr()),
+          backgroundColor: Colors.orange.shade800,
+        ),
       );
-
-      setState(() => _isProcessing = false);
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        final aiAnalysis = data['candidates'][0]['content']['parts'][0]['text'];
-        _showAIResultDialog(imageBytes, aiAnalysis);
-      } else {
-        print("ERROR DARI API WARTEGG: ${response.statusCode} - ${response.body}");
-        throw Exception('wartegg.error_proxy'.tr(args: [response.statusCode.toString()]));
-      }
-    } catch (e) {
-      setState(() => _isProcessing = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('wartegg.error_ai'.tr(args: [e.toString()]))));
     }
+  }
+
+  Future<void> _saveWarteggFallback() async {
+    if (_isSavingFallback) return;
+    setState(() => _isSavingFallback = true);
+
+    String savedImageInfo = '';
+    try {
+      final imageBytes = _lastMergedImage;
+      if (imageBytes != null) {
+        final dir = await getApplicationDocumentsDirectory();
+        final file = File(
+          '${dir.path}/wartegg_${DateTime.now().millisecondsSinceEpoch}.png',
+        );
+        await file.writeAsBytes(imageBytes);
+        savedImageInfo = file.path;
+      }
+    } catch (_) {}
+
+    final String fallbackText = 'wartegg.fallback_report_text'.tr(
+      args: [savedImageInfo.isNotEmpty ? savedImageInfo : '-'],
+    );
+
+    await DatabaseHelper.instance.insertTestResult({
+      'test_name': 'Tes Wartegg (AI)',
+      'score': 100,
+      'total_questions': 8,
+      'ai_analysis': '$fallbackText\n\n[AI_PENDING]',
+      'is_synced': 0,
+    });
+
+    AuthService().syncDataNow();
+
+    if (!mounted) return;
+    setState(() => _isSavingFallback = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('wartegg.msg_saved_fallback'.tr()),
+        backgroundColor: Colors.green,
+      ),
+    );
+    Navigator.pop(context);
   }
 
   void _showAIResultDialog(Uint8List mergedImage, String aiAnalysis) {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: Row(
           children: [
             const Icon(Icons.psychology, color: Colors.purple, size: 28),
@@ -241,7 +283,7 @@ class _WarteggScreenState extends State<WarteggScreen> {
               AuthService().syncDataNow();
 
               if (!mounted) return;
-              Navigator.pop(context);
+              Navigator.pop(dialogContext);
               Navigator.pop(context);
             },
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0D47A1), foregroundColor: Colors.white),
@@ -309,15 +351,60 @@ class _WarteggScreenState extends State<WarteggScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 30),
-              _isProcessing
-                  ? const CircularProgressIndicator()
-                  : ElevatedButton.icon(
-                onPressed: _mergeAndProcessImages,
-                icon: const Icon(Icons.psychology),
-                label: Text('wartegg.btn_analyze'.tr()),
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.white),
-              )
+              const SizedBox(height: 24),
+              if (_isProcessing)
+                const CircularProgressIndicator()
+              else if (_aiFailed)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.orange.shade50,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.orange.shade300),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'wartegg.ai_fallback_notice'.tr(),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 12.5, color: Colors.orange.shade900, height: 1.4),
+                        ),
+                        const SizedBox(height: 12),
+                        ElevatedButton.icon(
+                          onPressed: _mergeAndProcessImages,
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: Text('wartegg.btn_retry_ai'.tr()),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.orange.shade800,
+                            foregroundColor: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: _isSavingFallback ? null : _saveWarteggFallback,
+                          icon: _isSavingFallback
+                              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                              : const Icon(Icons.save_outlined),
+                          label: Text('wartegg.btn_save_fallback'.tr()),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF0D47A1),
+                            side: const BorderSide(color: Color(0xFF0D47A1)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                ElevatedButton.icon(
+                  onPressed: _mergeAndProcessImages,
+                  icon: const Icon(Icons.psychology),
+                  label: Text('wartegg.btn_analyze'.tr()),
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.orange, foregroundColor: Colors.white),
+                )
             ],
           ),
         ),

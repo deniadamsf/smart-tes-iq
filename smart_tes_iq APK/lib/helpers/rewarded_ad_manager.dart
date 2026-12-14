@@ -9,6 +9,8 @@ class RewardedAdManager {
   static DateTime? _loadedAt;
   static bool _isAdLoading = false;
   static bool _isSdkInitialized = false;
+  static bool _initAttempted = false;
+  static Completer<void>? _initCompleter;
   static Timer? _retryTimer;
   static int _retryAttempt = 0;
   static Completer<bool>? _loadCompleter;
@@ -22,21 +24,43 @@ class RewardedAdManager {
   /// Kita segarkan jika usianya sudah lebih dari 50 menit.
   static const Duration _adExpiration = Duration(minutes: 50);
 
+  static bool get isSdkInitialized => _isSdkInitialized;
+
+  /// Memastikan MobileAds SDK sudah selesai diinisialisasi (single-flight).
+  static Future<void> ensureSdkInitialized() async {
+    if (_isSdkInitialized || _initAttempted) return;
+    if (_initCompleter != null) return _initCompleter!.future;
+    await initialize();
+  }
+
   /// Inisialisasi Mobile Ads SDK (termasuk adapter Mediasi) dan muat iklan pertama.
   static Future<void> initialize() async {
-    if (!_isSdkInitialized) {
-      try {
-        final status = await MobileAds.instance.initialize();
-        _isSdkInitialized = true;
-        debugPrint('[RewardedAdManager] Google Mobile Ads SDK berhasil diinisialisasi.');
-        status.adapterStatuses.forEach((adapter, info) {
-          debugPrint(
-            '[RewardedAdManager] Adapter Mediasi [$adapter]: ${info.state} (${info.description})',
-          );
-        });
-      } catch (e) {
-        debugPrint('[RewardedAdManager] Gagal inisialisasi Mobile Ads SDK: $e');
+    if (_isSdkInitialized) {
+      loadAd(forceResetRetry: true);
+      return;
+    }
+    if (_initCompleter != null) {
+      return _initCompleter!.future;
+    }
+
+    _initCompleter = Completer<void>();
+    try {
+      final status = await MobileAds.instance.initialize();
+      _isSdkInitialized = true;
+      debugPrint('[RewardedAdManager] Google Mobile Ads SDK berhasil diinisialisasi.');
+      status.adapterStatuses.forEach((adapter, info) {
+        debugPrint(
+          '[RewardedAdManager] Adapter Mediasi [$adapter]: ${info.state} (${info.description})',
+        );
+      });
+    } catch (e) {
+      debugPrint('[RewardedAdManager] Gagal inisialisasi Mobile Ads SDK: $e');
+    } finally {
+      _initAttempted = true;
+      if (_initCompleter != null && !_initCompleter!.isCompleted) {
+        _initCompleter!.complete();
       }
+      _initCompleter = null;
     }
     loadAd(forceResetRetry: true);
   }
@@ -54,6 +78,13 @@ class RewardedAdManager {
   static void loadAd({bool forceResetRetry = false}) {
     if (forceResetRetry) {
       _retryAttempt = 0;
+    }
+
+    if (!_isSdkInitialized && !_initAttempted) {
+      if (_initCompleter == null) {
+        ensureSdkInitialized();
+      }
+      return;
     }
 
     // Jika iklan sudah ada tapi kedaluwarsa (>50 menit), buang dan muat baru

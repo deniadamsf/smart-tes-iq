@@ -29,7 +29,6 @@ void main() async {
   await EasyLocalization.ensureInitialized();
 
   await Firebase.initializeApp();
-  await RewardedAdManager.initialize();
 
   // BARU: cek apakah user (baru ATAU lama yang baru saja update) sudah
   // pernah memilih bahasa. Kalau belum, key ini akan null/false, dan kita
@@ -55,6 +54,14 @@ void main() async {
       child: SmartTesIqApp(hasChosenLanguage: hasChosenLanguage),
     ),
   );
+
+  // Tunda inisialisasi MobileAds & adapter mediasi hingga frame pertama selesai
+  // agar UI langsung responsif dan tidak memicu ANR "No focused window".
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    Future.delayed(const Duration(milliseconds: 1200), () {
+      RewardedAdManager.initialize();
+    });
+  });
 }
 
 class SmartTesIqApp extends StatelessWidget {
@@ -109,19 +116,36 @@ class MainNavigator extends StatefulWidget {
 class _MainNavigatorState extends State<MainNavigator> {
   int _selectedIndex = 0;
 
-  // Halaman yang sudah terhubung sepenuhnya
-  final List<Widget> _pages = [
+  // Lazy-mount tab selain Beranda agar cold start tidak langsung membangun
+  // seluruh 4 screen (termasuk ChatAiScreen & ProfileScreen) sekaligus.
+  final List<Widget?> _pages = [
     const HomeScreen(),
-    const GameMenuScreen(),
-    const ChatAiScreen(),
-    const ProfileScreen(), // <--- SEKARANG HALAMAN PROFIL AKTIF!
+    null,
+    null,
+    null,
   ];
+
+  Widget _buildTab(int index) {
+    switch (index) {
+      case 0:
+        return const HomeScreen();
+      case 1:
+        return const GameMenuScreen();
+      case 2:
+        return const ChatAiScreen();
+      case 3:
+        return const ProfileScreen();
+      default:
+        return const SizedBox.shrink();
+    }
+  }
 
   void _onItemTapped(int index) {
     setState(() {
+      _pages[index] ??= _buildTab(index);
       _selectedIndex = index;
     });
-    if (!RewardedAdManager.isReady) {
+    if (RewardedAdManager.isSdkInitialized && !RewardedAdManager.isReady) {
       RewardedAdManager.loadAd();
     }
   }
@@ -137,7 +161,7 @@ class _MainNavigatorState extends State<MainNavigator> {
           _pages.length,
           (i) => TickerMode(
             enabled: _selectedIndex == i,
-            child: _pages[i],
+            child: _pages[i] ?? const SizedBox.shrink(),
           ),
         ),
       ),

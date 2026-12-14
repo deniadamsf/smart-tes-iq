@@ -100,12 +100,18 @@ class SyncController extends Controller
                     if ($name === '' || mb_strlen($name) > 100) {
                         continue;
                     }
-                    if ($score < 0 || $total < 1 || $total > 200 || $score > $total) {
+                    if ($score < 0 || $total < 1 || $total > 200) {
+                        continue;
+                    }
+                    if (! $this->skorTesValid($name, $score, $total)) {
                         continue;
                     }
 
                     $user->testResults()->updateOrCreate(
-                        ['client_created_at' => $test['created_at'] ?? (string) time()],
+                        [
+                            'client_created_at' => $test['created_at'] ?? (string) time(),
+                            'test_name' => $name,
+                        ],
                         [
                             'test_name' => $name,
                             'score' => $score,
@@ -212,6 +218,23 @@ class SyncController extends Controller
         } catch (\Exception $e) {
             return response()->json(['error' => 'Gagal menghapus: ' . $e->getMessage()], 500);
         }
+    }
+
+    /**
+     * Validasi batas skor sesuai jenis tes agar hasil tes IQ PRO, Wartegg,
+     * MBTI, dan tes skala Likert (EQ/SQ) tidak terbuang saat sinkronisasi.
+     */
+    private function skorTesValid(string $name, int $score, int $total): bool
+    {
+        if ($name === 'Tes IQ Komprehensif (PRO)') {
+            return $score >= 40 && $score <= 200;
+        }
+
+        if (UserIqScore::kognitifGratis($name) || str_contains($name, '(PRO)')) {
+            return $score <= $total;
+        }
+
+        return $score <= max($total * 5, 200);
     }
 
     /**

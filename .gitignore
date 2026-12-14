@@ -12,6 +12,7 @@
 *.p12
 *.p8
 *.mobileprovision
+api key*.txt
 
 # Dump database produksi (berisi data pribadi user)
 *.sql

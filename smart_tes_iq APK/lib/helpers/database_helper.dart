@@ -212,6 +212,20 @@ class DatabaseHelper {
     }
   }
 
+  Future<void> updateTestAnalysisById(int id, String aiAnalysis) async {
+    final db = await database;
+    await db.update(
+      'test_results',
+      {
+        'ai_analysis': aiAnalysis,
+        'is_synced': 0,
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    dataChangedNotifier.value++;
+  }
+
   // ==========================================
   // TANTANGAN HARIAN (v2)
   // ==========================================

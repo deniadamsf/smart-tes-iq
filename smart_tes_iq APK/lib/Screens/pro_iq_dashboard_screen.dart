@@ -1,21 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
-import 'dart:io';
-import 'dart:ui' as ui;
-import 'dart:typed_data';
 import 'dart:async';
-import 'package:http/http.dart' as http;
 import 'package:flutter_markdown/flutter_markdown.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:easy_localization/easy_localization.dart'; // BARU
 import '../helpers/database_helper.dart';
 import '../helpers/credit_store.dart';
+import '../helpers/ai_proxy_helper.dart';
 import '../services/auth_service.dart';
 import '../helpers/test_label_helper.dart'; // BARU
+import '../widgets/pro_certificate_sheet.dart';
 
 import 'verbal_pro_test_screen.dart';
 import 'deret_angka_pro_test_screen.dart';
@@ -36,10 +32,6 @@ class _ProIqDashboardScreenState extends State<ProIqDashboardScreen> {
   bool _isLoadingAI = false;
   List<String> _completedSubTests = [];
   List<Map<String, dynamic>> _historyData = [];
-
-  final GlobalKey _shareKey = GlobalKey();
-  bool _isSharingImage = false;
-  Map<String, dynamic>? _posterData;
 
   final InAppPurchase _iap = InAppPurchase.instance;
   late StreamSubscription<List<PurchaseDetails>> _iapSubscription;
@@ -84,6 +76,7 @@ class _ProIqDashboardScreenState extends State<ProIqDashboardScreen> {
     if (!_isStoreAvailable) return;
 
     ProductDetailsResponse response = await _iap.queryProductDetails({_iqProProductId});
+    if (!mounted) return;
     setState(() {
       _products = response.productDetails;
     });
@@ -216,6 +209,7 @@ class _ProIqDashboardScreenState extends State<ProIqDashboardScreen> {
         .map((e) => jsonDecode(e) as Map<String, dynamic>)
         .toList();
 
+    if (!mounted) return;
     setState(() {
       _kreditPro = prefs.getInt('kredit_iq_pro') ?? 0;
       _isSessionActive = prefs.getBool('is_pro_session_active') ?? false;
@@ -235,17 +229,106 @@ class _ProIqDashboardScreenState extends State<ProIqDashboardScreen> {
     await prefs.setBool('is_pro_session_active', true);
     await prefs.setStringList('pro_completed_tests', []);
 
+    if (!mounted) return;
     setState(() {
       _kreditPro = sisaKredit;
       _isSessionActive = true;
       _completedSubTests = [];
     });
 
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('iq_pro_dashboard.msg_session_started'.tr()), backgroundColor: Colors.green),
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('iq_pro_dashboard.msg_session_started'.tr()), backgroundColor: Colors.green),
+    );
+  }
+
+  Future<String?> _requestProAiAnalysis({
+    required int estimatedIQ,
+    required int totalScore,
+    required int totalQuestions,
+    required String breakdownText,
+  }) {
+    final String prompt = 'iq_pro_dashboard.prompt_ai'.tr(args: [
+      estimatedIQ.toString(),
+      totalScore.toString(),
+      totalQuestions.toString(),
+      breakdownText,
+      estimatedIQ.toString(),
+    ]);
+
+    return AiProxyHelper.generateText(
+      prompt: prompt,
+      model: 'gemini-2.5-flash',
+    );
+  }
+
+  Future<Map<String, dynamic>?> _retryAiForHistoryEntry(
+    Map<String, dynamic> entry,
+  ) async {
+    final int estimatedIQ = entry['iq'] as int? ?? 0;
+    final int totalScore = entry['score'] as int? ?? 0;
+    final int totalQuestions = entry['total_q'] as int? ?? 0;
+    final String savedBreakdown = (entry['breakdown'] ?? '').toString().trim();
+    final String breakdownText = savedBreakdown.isNotEmpty
+        ? savedBreakdown
+        : '- Total: $totalScore / $totalQuestions\n';
+
+    final String? fetchedAi = await _requestProAiAnalysis(
+      estimatedIQ: estimatedIQ,
+      totalScore: totalScore,
+      totalQuestions: totalQuestions,
+      breakdownText: breakdownText,
+    );
+
+    if (fetchedAi == null) return null;
+
+    final Map<String, dynamic> updatedEntry = Map<String, dynamic>.from(entry)
+      ..['analysis'] = fetchedAi
+      ..['ai_pending'] = false;
+
+    final prefs = await SharedPreferences.getInstance();
+    final List<String> historyStrings = prefs.getStringList('iq_pro_history') ?? [];
+    final List<Map<String, dynamic>> updatedList = [];
+    bool replaced = false;
+
+    for (final raw in historyStrings) {
+      try {
+        final decoded = jsonDecode(raw) as Map<String, dynamic>;
+        if (!replaced && decoded['date'] == entry['date']) {
+          updatedList.add(updatedEntry);
+          replaced = true;
+        } else {
+          updatedList.add(decoded);
+        }
+      } catch (_) {}
+    }
+    if (!replaced) {
+      updatedList.insert(0, updatedEntry);
+    }
+
+    await prefs.setStringList(
+      'iq_pro_history',
+      updatedList.map((e) => jsonEncode(e)).toList(),
+    );
+
+    final dynamic dbId = entry['db_id'];
+    if (dbId is int && dbId > 0) {
+      await DatabaseHelper.instance.updateTestAnalysisById(dbId, fetchedAi);
+    } else {
+      await DatabaseHelper.instance.updateLatestTestAnalysis(
+        'Tes IQ Komprehensif (PRO)',
+        fetchedAi,
       );
     }
+
+    AuthService().syncDataNow();
+
+    if (mounted) {
+      setState(() {
+        _historyData = updatedList;
+      });
+    }
+
+    return updatedEntry;
   }
 
   Future<void> _finishAndSeeResults() async {
@@ -263,15 +346,25 @@ class _ProIqDashboardScreenState extends State<ProIqDashboardScreen> {
       int totalScore = 0;
       int totalQuestions = 0;
       String breakdownText = "";
+      final List<Map<String, dynamic>> moduleScores = [];
 
       for (String testName in _subTests) {
         var testData = dbResults.where((t) => t['test_name'] == testName).toList();
         if (testData.isNotEmpty) {
-          int score = testData.last['score'] as int;
-          int questions = testData.last['total_questions'] as int;
+          final latestAttempt = testData.reduce(
+            (a, b) => ((a['id'] as int? ?? 0) >= (b['id'] as int? ?? 0)) ? a : b,
+          );
+          int score = latestAttempt['score'] as int;
+          int questions = latestAttempt['total_questions'] as int;
           totalScore += score;
           totalQuestions += questions;
+          moduleScores.add({
+            'name': testName,
+            'score': score,
+            'total': questions,
+          });
           // Localized nama tes untuk Prompt AI
+          if (!mounted) return;
           String localizedTestName = getLocalizedTestLabel(testName, context.locale.languageCode);
           breakdownText += "- $localizedTestName: $score / $questions\n";
         }
@@ -288,76 +381,81 @@ class _ProIqDashboardScreenState extends State<ProIqDashboardScreen> {
         }
       }
 
-      final String proxyUrl = "https://smarttesiq.cellanoma.my.id/public/gemini_proxy.php?model=gemini-2.5-flash";
-      final String appSecret = "CLARA_RAHASIA_123_SUPER_AMAN";
-
-      final String prompt = 'iq_pro_dashboard.prompt_ai'.tr(args: [
-        estimatedIQ.toString(),
-        totalScore.toString(),
-        totalQuestions.toString(),
-        breakdownText,
-        estimatedIQ.toString()
-      ]);
-
-      final response = await http.post(
-        Uri.parse(proxyUrl),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $appSecret',
-        },
-        body: jsonEncode({
-          "contents": [{"parts": [{"text": prompt}]}]
-        }),
+      final String? fetchedAiText = await _requestProAiAnalysis(
+        estimatedIQ: estimatedIQ,
+        totalScore: totalScore,
+        totalQuestions: totalQuestions,
+        breakdownText: breakdownText,
       );
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        final aiText = data['candidates'][0]['content']['parts'][0]['text'];
+      final bool aiPending = fetchedAiText == null;
+      final String aiText = fetchedAiText ??
+          'iq_pro_dashboard.fallback_report_template'.tr(args: [
+            estimatedIQ.toString(),
+            _getIQCategory(estimatedIQ),
+            totalScore.toString(),
+            totalQuestions.toString(),
+            breakdownText,
+          ]);
 
-        Map<String, dynamic> historyEntry = {
-          'date': DateTime.now().toIso8601String(),
-          'score': totalScore,
-          'total_q': totalQuestions,
-          'iq': estimatedIQ,
-          'analysis': aiText
-        };
+      final prefs = await SharedPreferences.getInstance();
+      int currentUserId = prefs.getInt('user_id') ?? 0;
 
-        final prefs = await SharedPreferences.getInstance();
-        List<String> historyStrings = prefs.getStringList('iq_pro_history') ?? [];
-        historyStrings.insert(0, jsonEncode(historyEntry));
-        await prefs.setStringList('iq_pro_history', historyStrings);
+      final int insertedId = await DatabaseHelper.instance.insertTestResult({
+        'user_id': currentUserId,
+        'test_name': 'Tes IQ Komprehensif (PRO)', // TETAP INDONESIA UNTUK DB
+        'score': estimatedIQ,
+        'total_questions': totalQuestions,
+        'ai_analysis': aiText,
+        'is_synced': 0,
+      });
 
-        int currentUserId = prefs.getInt('user_id') ?? 0;
+      Map<String, dynamic> historyEntry = {
+        'db_id': insertedId,
+        'date': DateTime.now().toIso8601String(),
+        'score': totalScore,
+        'total_q': totalQuestions,
+        'iq': estimatedIQ,
+        'breakdown': breakdownText,
+        'module_scores': moduleScores,
+        'ai_pending': aiPending,
+        'analysis': aiText,
+      };
 
-        await DatabaseHelper.instance.insertTestResult({
-          'user_id': currentUserId,
-          'test_name': 'Tes IQ Komprehensif (PRO)', // TETAP INDONESIA UNTUK DB
-          'score': estimatedIQ,
-          'total_questions': totalQuestions,
-          'ai_analysis': aiText,
-          'is_synced': 0,
-        });
+      List<String> historyStrings = prefs.getStringList('iq_pro_history') ?? [];
+      historyStrings.insert(0, jsonEncode(historyEntry));
+      await prefs.setStringList('iq_pro_history', historyStrings);
 
-        AuthService().syncDataNow();
+      AuthService().syncDataNow();
 
-        await prefs.setBool('is_pro_session_active', false);
-        await prefs.setStringList('pro_completed_tests', []);
+      await prefs.setBool('is_pro_session_active', false);
+      await prefs.setStringList('pro_completed_tests', []);
 
-        setState(() {
-          _isSessionActive = false;
-          _completedSubTests = [];
-          _isLoadingAI = false;
-          _historyData.insert(0, historyEntry);
-        });
+      if (!mounted) return;
+      setState(() {
+        _isSessionActive = false;
+        _completedSubTests = [];
+        _isLoadingAI = false;
+        _historyData.insert(0, historyEntry);
+      });
 
-        _showResultModal(historyEntry);
-
-      } else {
-        throw Exception('Status: ${response.statusCode}');
+      if (aiPending) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('iq_pro_dashboard.ai_fallback_notice'.tr()),
+            backgroundColor: Colors.orange.shade800,
+            duration: const Duration(seconds: 5),
+          ),
+        );
       }
+
+      _showResultModal(historyEntry);
     } catch (e) {
+      if (!mounted) return;
       setState(() => _isLoadingAI = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('iq_pro_dashboard.error_ai'.tr(args: [e.toString()]))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('iq_pro_dashboard.error_ai'.tr(args: [e.toString()]))),
+      );
     }
   }
 
@@ -369,51 +467,25 @@ class _ProIqDashboardScreenState extends State<ProIqDashboardScreen> {
     return 'iq_pro_dashboard.iq_below_avg'.tr();
   }
 
-  Future<void> _sharePosterAsImage(Map<String, dynamic> data) async {
-    setState(() {
-      _posterData = data;
-      _isSharingImage = true;
-    });
-
-    await Future.delayed(const Duration(milliseconds: 150));
-
-    try {
-      RenderRepaintBoundary boundary = _shareKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
-      ui.Image image = await boundary.toImage(pixelRatio: 3.0);
-      ByteData? byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-      Uint8List pngBytes = byteData!.buffer.asUint8List();
-
-      final directory = await getTemporaryDirectory();
-      final imagePath = await File('${directory.path}/smart_iq_pro_poster.png').create();
-      await imagePath.writeAsBytes(pngBytes);
-
-      String category = _getIQCategory(data['iq']);
-      await Share.shareXFiles(
-        [XFile(imagePath.path)],
-        text: 'iq_pro_dashboard.share_poster_text'.tr(args: [data['iq'].toString(), category]),
-      );
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('iq_pro_dashboard.msg_share_fail'.tr(args: [e.toString()]))));
-    }
-
-    setState(() => _isSharingImage = false);
-  }
-
   void _shareAnalysisText(Map<String, dynamic> data) {
     String category = _getIQCategory(data['iq']);
     String textToShare = 'iq_pro_dashboard.share_text_title'.tr(args: [
       data['iq'].toString(), category, data['score'].toString(), data['total_q'].toString(), data['analysis']
     ]);
-    Share.share(textToShare);
+    SharePlus.instance.share(ShareParams(text: textToShare));
   }
 
   void _showResultModal(Map<String, dynamic> resultData) {
+    bool isRetryingAi = false;
+    Map<String, dynamic> currentData = Map<String, dynamic>.from(resultData);
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => StatefulBuilder(
+      builder: (modalCtx) => StatefulBuilder(
           builder: (context, setModalState) {
+            final bool isAiPending = currentData['ai_pending'] == true;
             return Container(
               height: MediaQuery.of(context).size.height * 0.90,
               decoration: const BoxDecoration(
@@ -433,8 +505,8 @@ class _ProIqDashboardScreenState extends State<ProIqDashboardScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
-                      _buildStatBox('iq_pro_dashboard.stat_correct'.tr(), '${resultData['score']}/${resultData['total_q']}', Colors.blue),
-                      _buildStatBox('iq_pro_dashboard.stat_iq'.tr(), '${resultData['iq']}', Colors.orange),
+                      _buildStatBox('iq_pro_dashboard.stat_correct'.tr(), '${currentData['score']}/${currentData['total_q']}', Colors.blue),
+                      _buildStatBox('iq_pro_dashboard.stat_iq'.tr(), '${currentData['iq']}', Colors.orange),
                     ],
                   ),
                   const SizedBox(height: 20),
@@ -443,22 +515,38 @@ class _ProIqDashboardScreenState extends State<ProIqDashboardScreen> {
                     children: [
                       Expanded(
                         child: OutlinedButton.icon(
-                          onPressed: _isSharingImage ? null : () async {
-                            setModalState(() => _isSharingImage = true);
-                            await _sharePosterAsImage(resultData);
-                            setModalState(() => _isSharingImage = false);
+                          onPressed: () {
+                            final int iq = currentData['iq'] as int? ?? 0;
+                            final DateTime testDate = DateTime.tryParse(
+                                  (currentData['date'] ?? '').toString(),
+                                ) ??
+                                DateTime.now();
+                            final rawModules = currentData['module_scores'];
+                            final List<Map<String, dynamic>>? moduleScores =
+                                rawModules is List
+                                    ? rawModules
+                                        .map((e) => Map<String, dynamic>.from(e as Map))
+                                        .toList()
+                                    : null;
+                            showProCertificateSheet(
+                              context,
+                              iqScore: iq,
+                              iqCategory: _getIQCategory(iq),
+                              totalCorrect: currentData['score'] as int? ?? 0,
+                              totalQuestions: currentData['total_q'] as int? ?? 0,
+                              testDate: testDate,
+                              moduleScores: moduleScores,
+                            );
                           },
-                          icon: _isSharingImage
-                              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                              : const Icon(Icons.image, size: 18),
-                          label: Text('iq_pro_dashboard.btn_poster'.tr(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                          icon: const Icon(Icons.workspace_premium_outlined, size: 18),
+                          label: Text('pro_cert.btn_open'.tr(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                           style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF0D47A1), side: const BorderSide(color: Color(0xFF0D47A1)), padding: const EdgeInsets.symmetric(vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: ElevatedButton.icon(
-                          onPressed: () => _shareAnalysisText(resultData),
+                          onPressed: () => _shareAnalysisText(currentData),
                           icon: const Icon(Icons.share, size: 18),
                           label: Text('iq_pro_dashboard.btn_text_analysis'.tr(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                           style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0D47A1), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
@@ -468,6 +556,80 @@ class _ProIqDashboardScreenState extends State<ProIqDashboardScreen> {
                   ),
                   const SizedBox(height: 15),
                   const Divider(),
+
+                  if (isAiPending) ...[
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.shade50,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.orange.shade300),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.cloud_off_rounded, color: Colors.orange.shade800, size: 20),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'iq_pro_dashboard.ai_fallback_notice'.tr(),
+                              style: TextStyle(fontSize: 11.5, color: Colors.orange.shade900, height: 1.35),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          ElevatedButton(
+                            onPressed: isRetryingAi
+                                ? null
+                                : () async {
+                                    setModalState(() => isRetryingAi = true);
+                                    final updated = await _retryAiForHistoryEntry(currentData);
+                                    if (!context.mounted) return;
+                                    if (updated != null) {
+                                      setModalState(() {
+                                        currentData = updated;
+                                        isRetryingAi = false;
+                                      });
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(this.context).showSnackBar(
+                                          SnackBar(
+                                            content: Text('iq_pro_dashboard.msg_ai_retry_success'.tr()),
+                                            backgroundColor: Colors.green,
+                                          ),
+                                        );
+                                      }
+                                    } else {
+                                      setModalState(() => isRetryingAi = false);
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(this.context).showSnackBar(
+                                          SnackBar(
+                                            content: Text('iq_pro_dashboard.error_ai'.tr(args: ['Server AI'])),
+                                            backgroundColor: Colors.red,
+                                          ),
+                                        );
+                                      }
+                                    }
+                                  },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.orange.shade800,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                            child: isRetryingAi
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                  )
+                                : Text(
+                                    'iq_pro_dashboard.btn_retry_ai'.tr(),
+                                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                                  ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
 
                   Align(
                     alignment: Alignment.centerLeft,
@@ -481,7 +643,7 @@ class _ProIqDashboardScreenState extends State<ProIqDashboardScreen> {
                       decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(15)),
                       child: SingleChildScrollView(
                         child: MarkdownBody(
-                          data: resultData['analysis'],
+                          data: currentData['analysis']?.toString() ?? '',
                           selectable: true,
                           styleSheet: MarkdownStyleSheet(
                             p: const TextStyle(fontSize: 14, height: 1.5, color: Colors.black87),
@@ -568,60 +730,6 @@ class _ProIqDashboardScreenState extends State<ProIqDashboardScreen> {
       ),
       body: Stack(
         children: [
-
-          // --- KANVAS POSTER RAHASIA (RASIO 9:16) ---
-          Positioned(
-            left: -5000,
-            top: -5000,
-            child: RepaintBoundary(
-              key: _shareKey,
-              child: Container(
-                width: 540,
-                height: 960,
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0xFF0D47A1), Color(0xFF1976D2)],
-                    begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                  ),
-                ),
-                child: _posterData == null
-                    ? const SizedBox()
-                    : Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.psychology, size: 100, color: Colors.amber),
-                    const SizedBox(height: 20),
-                    Text('iq_pro_dashboard.poster_app_name'.tr(), style: const TextStyle(color: Colors.white70, fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: 2)),
-                    const SizedBox(height: 40),
-                    Text('iq_pro_dashboard.poster_cert_title'.tr(), style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900), textAlign: TextAlign.center),
-                    const SizedBox(height: 30),
-
-                    Container(
-                      width: 400,
-                      padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 30),
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 20, offset: const Offset(0, 10))]),
-                      child: Column(
-                        children: [
-                          Text('iq_pro_dashboard.poster_iq_score'.tr(), style: const TextStyle(color: Colors.grey, fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: 1.5)),
-                          const SizedBox(height: 10),
-                          Text('${_posterData!['iq']}', style: const TextStyle(color: Color(0xFF0D47A1), fontSize: 110, fontWeight: FontWeight.w900, height: 1.1)),
-                          Container(margin: const EdgeInsets.symmetric(vertical: 15), width: 250, height: 4, color: Colors.orange),
-                          Text(_getIQCategory(_posterData!['iq']).toUpperCase(), style: const TextStyle(color: Colors.orange, fontSize: 26, fontWeight: FontWeight.w900)),
-                          const SizedBox(height: 10),
-                          Text('iq_pro_dashboard.poster_accuracy'.tr(args: [_posterData!['score'].toString(), _posterData!['total_q'].toString()]), style: const TextStyle(color: Colors.grey, fontSize: 14, fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 50),
-                    Text('iq_pro_dashboard.poster_footer_1'.tr(), style: const TextStyle(color: Colors.white70, fontSize: 16, fontStyle: FontStyle.italic)),
-                    const SizedBox(height: 10),
-                    Text('iq_pro_dashboard.poster_footer_2'.tr(), style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-              ),
-            ),
-          ),
-
           // --- LAYAR UTAMA DASBOR ---
           SingleChildScrollView(
             padding: const EdgeInsets.all(20),

@@ -23,6 +23,7 @@ class _AnagramGameScreenState extends State<AnagramGameScreen> {
 
   int _score = 0;
   int _highScore = 0;
+  int _initialHighScore = 0;
   int _timeLeft = 60;
   Timer? _timer;
 
@@ -48,15 +49,15 @@ class _AnagramGameScreenState extends State<AnagramGameScreen> {
     },
     'en': {
       'easy': [
-        'BOOK', 'DESK', 'GLASS', 'PEN', 'COFFEE', 'BALL', 'HAT', 'EARTH', 'CAKE', 'BREAD',
+        'BOOK', 'DESK', 'GLASS', 'PEN', 'MILK', 'BALL', 'HAT', 'EARTH', 'CAKE', 'BREAD',
         'ROCK', 'WOOD', 'STAR', 'MOON', 'RAIN', 'TREE', 'BIRD', 'FISH', 'CITY', 'GOLD'
       ],
       'medium': [
-        'CAT', 'SHOES', 'CLOSET', 'PAPER', 'CAMERA', 'BANANA', 'PANTS', 'BICYCLE', 'GRASS',
+        'KITTEN', 'SHOES', 'CLOSET', 'PAPER', 'CAMERA', 'BANANA', 'PANTS', 'BICYCLE', 'GRASS',
         'WINDOW', 'PILLOW', 'MIRROR', 'ROCKET', 'PLANET', 'GARDEN', 'BRIDGE', 'CASTLE'
       ],
       'hard': [
-        'SUN', 'COMPUTER', 'AIRPLANE', 'TELEVISION', 'CALCULATOR', 'LIBRARY', 'VEHICLES', 'ARCHIPELAGO',
+        'SUNSHINE', 'COMPUTER', 'AIRPLANE', 'TELEVISION', 'CALCULATOR', 'LIBRARY', 'VEHICLES', 'ARCHIPELAGO',
         'LABORATORY', 'UNIVERSITY', 'KNOWLEDGE', 'INTELLIGENCE', 'ASTRONAUT', 'TECHNOLOGY'
       ],
     }
@@ -72,12 +73,16 @@ class _AnagramGameScreenState extends State<AnagramGameScreen> {
   Future<void> _loadHighScore() async {
     final best = await GameHighScoreHelper.getHighScore(GameHighScoreHelper.kAnagram);
     if (mounted) {
-      setState(() => _highScore = best);
+      setState(() {
+        _highScore = best;
+        _initialHighScore = best;
+      });
     }
   }
 
   void _startGame(String difficultyKey) {
     setState(() {
+      _initialHighScore = _highScore;
       _difficulty = difficultyKey;
       _isPlaying = true;
       _isGameOver = false;
@@ -108,6 +113,7 @@ class _AnagramGameScreenState extends State<AnagramGameScreen> {
         _timeLeft = 15;
       });
       _startTimer();
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('game_menu.msg_continue_15s'.tr()),
@@ -132,6 +138,12 @@ class _AnagramGameScreenState extends State<AnagramGameScreen> {
         _endGame();
       }
     });
+  }
+
+  String _formatTime(int seconds) {
+    int m = seconds ~/ 60;
+    int s = seconds % 60;
+    return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
   void _generateNewWord() {
@@ -163,18 +175,14 @@ class _AnagramGameScreenState extends State<AnagramGameScreen> {
   }
 
   Future<void> _checkAnswer() async {
+    if (!_isPlaying || _isGameOver) return;
     String userAnswer = _answerController.text.trim().toUpperCase();
     if (userAnswer == _currentWord) {
       final int addPts = (_difficulty == 'easy' ? 10 : _difficulty == 'medium' ? 20 : 30);
-      final int nextScore = _score + addPts;
       setState(() {
-        _score = nextScore;
-        if (nextScore > _highScore) {
-          _highScore = nextScore;
-          _isNewHighScore = true;
-        }
+        _score += addPts;
       });
-      GameHighScoreHelper.updateHighScore(GameHighScoreHelper.kAnagram, nextScore);
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('anagram.msg_correct'.tr()),
@@ -185,6 +193,7 @@ class _AnagramGameScreenState extends State<AnagramGameScreen> {
       _generateNewWord();
       FocusScope.of(context).requestFocus(_focusNode);
     } else {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('anagram.msg_wrong'.tr()),
@@ -205,13 +214,15 @@ class _AnagramGameScreenState extends State<AnagramGameScreen> {
     final isNew = await GameHighScoreHelper.updateHighScore(
       GameHighScoreHelper.kAnagram,
       _score,
+      baselineBest: _initialHighScore,
+    );
+    final best = await GameHighScoreHelper.getHighScore(
+      GameHighScoreHelper.kAnagram,
     );
     if (!mounted) return;
     setState(() {
-      if (isNew || _score > _highScore) {
-        _highScore = _score;
-        _isNewHighScore = true;
-      }
+      _highScore = best;
+      _isNewHighScore = isNew;
       _isPlaying = false;
       _isGameOver = true;
     });
@@ -388,7 +399,7 @@ class _AnagramGameScreenState extends State<AnagramGameScreen> {
                     Icon(Icons.timer, color: _timeLeft <= 10 ? Colors.red : const Color(0xFF0D47A1)),
                     const SizedBox(width: 6),
                     Text(
-                      '00:${_timeLeft.toString().padLeft(2, '0')}',
+                      _formatTime(_timeLeft),
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.bold,

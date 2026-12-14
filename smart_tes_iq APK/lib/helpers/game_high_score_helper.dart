@@ -39,15 +39,37 @@ class GameHighScoreHelper {
   }
 
   /// Memperbarui rekor tertinggi jika [newScore] melampaui rekor lama.
+  /// Jika [baselineBest] diberikan (nilai rekor sebelum sesi game dimulai),
+  /// rekor efektif dihitung dari `max(baselineBest, newScore)` agar pengurangan
+  /// poin selama permainan (termasuk setelah lanjut iklan) tetap akurat.
   /// Mengembalikan `true` jika berhasil memecahkan rekor baru!
   static Future<bool> updateHighScore(
     String gameKey,
     int newScore, {
+    int? baselineBest,
     bool syncToServer = true,
   }) async {
-    if (newScore <= 0) return false;
     final prefs = await SharedPreferences.getInstance();
     final int currentBest = prefs.getInt(_prefKey(gameKey)) ?? 0;
+
+    if (baselineBest != null) {
+      final int effectiveBest =
+          newScore > baselineBest ? newScore : baselineBest;
+      if (currentBest != effectiveBest) {
+        if (effectiveBest > 0) {
+          await prefs.setInt(_prefKey(gameKey), effectiveBest);
+        } else {
+          await prefs.remove(_prefKey(gameKey));
+        }
+        refreshNotifier.value++;
+        if (syncToServer) {
+          AuthService().syncDataNow();
+        }
+      }
+      return newScore > baselineBest && newScore > 0;
+    }
+
+    if (newScore <= 0) return false;
 
     if (newScore > currentBest) {
       await prefs.setInt(_prefKey(gameKey), newScore);

@@ -37,5 +37,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/leaderboard/pro', [LeaderboardController::class, 'pro']);
 });
 
-// Papan Top IQ Daily dapat diakses publik (dengan opsional auth sanctum)
+// Papan Top IQ Daily & Top 50 Asah Otak dapat diakses publik (dengan opsional auth sanctum)
 Route::get('/leaderboard/top-daily', [LeaderboardController::class, 'topDaily']);
+Route::get('/leaderboard/games', [LeaderboardController::class, 'games']);

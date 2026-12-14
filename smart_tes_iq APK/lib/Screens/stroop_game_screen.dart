@@ -21,6 +21,7 @@ class _StroopGameScreenState extends State<StroopGameScreen> {
 
   int _score = 0;
   int _highScore = 0;
+  int _initialHighScore = 0;
   int _timeLeft = 60;
   Timer? _timer;
 
@@ -48,12 +49,16 @@ class _StroopGameScreenState extends State<StroopGameScreen> {
   Future<void> _loadHighScore() async {
     final best = await GameHighScoreHelper.getHighScore(GameHighScoreHelper.kStroop);
     if (mounted) {
-      setState(() => _highScore = best);
+      setState(() {
+        _highScore = best;
+        _initialHighScore = best;
+      });
     }
   }
 
   void _startGame() {
     setState(() {
+      _initialHighScore = _highScore;
       _isPlaying = true;
       _isGameOver = false;
       _hasUsedContinueAd = false;
@@ -76,6 +81,7 @@ class _StroopGameScreenState extends State<StroopGameScreen> {
         _timeLeft = 15;
       });
       _startTimer();
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('game_menu.msg_continue_15s'.tr()),
@@ -95,6 +101,12 @@ class _StroopGameScreenState extends State<StroopGameScreen> {
         _endGame();
       }
     });
+  }
+
+  String _formatTime(int seconds) {
+    int m = seconds ~/ 60;
+    int s = seconds % 60;
+    return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
   void _generateQuestion() {
@@ -122,28 +134,25 @@ class _StroopGameScreenState extends State<StroopGameScreen> {
   }
 
   void _checkAnswer(String selectedAnswer) {
+    if (!_isPlaying || _isGameOver) return;
     if (selectedAnswer == _correctColorName) {
-      final int nextScore = _score + 10;
       setState(() {
-        _score = nextScore;
-        if (nextScore > _highScore) {
-          _highScore = nextScore;
-          _isNewHighScore = true;
-        }
+        _score += 10;
       });
-      GameHighScoreHelper.updateHighScore(GameHighScoreHelper.kStroop, nextScore);
       _generateQuestion();
     } else {
       setState(() {
         _score = (_score - 5 < 0) ? 0 : _score - 5;
       });
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('stroop.msg_wrong'.tr()),
           backgroundColor: Colors.red,
-          duration: const Duration(milliseconds: 400),
+          duration: const Duration(milliseconds: 500),
         ),
       );
+      _generateQuestion();
     }
   }
 
@@ -152,13 +161,15 @@ class _StroopGameScreenState extends State<StroopGameScreen> {
     final isNew = await GameHighScoreHelper.updateHighScore(
       GameHighScoreHelper.kStroop,
       _score,
+      baselineBest: _initialHighScore,
+    );
+    final best = await GameHighScoreHelper.getHighScore(
+      GameHighScoreHelper.kStroop,
     );
     if (!mounted) return;
     setState(() {
-      if (isNew || _score > _highScore) {
-        _highScore = _score;
-        _isNewHighScore = true;
-      }
+      _highScore = best;
+      _isNewHighScore = isNew;
       _isPlaying = false;
       _isGameOver = true;
     });
@@ -330,7 +341,7 @@ class _StroopGameScreenState extends State<StroopGameScreen> {
                     Icon(Icons.timer, color: _timeLeft <= 10 ? Colors.red : const Color(0xFF0D47A1)),
                     const SizedBox(width: 6),
                     Text(
-                      '00:${_timeLeft.toString().padLeft(2, '0')}',
+                      _formatTime(_timeLeft),
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.bold,

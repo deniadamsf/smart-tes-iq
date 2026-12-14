@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'rewarded_ad_manager.dart';
 
 class AdHelper {
   // ==========================================
@@ -83,6 +84,12 @@ class _CustomBannerAdState extends State<CustomBannerAd>
     _isLoading = true;
     _lastMaxWidth = maxWidth;
     _lastMaxHeight = maxHeight;
+
+    await RewardedAdManager.ensureSdkInitialized();
+    if (!mounted || !TickerMode.valuesOf(context).enabled) {
+      _isLoading = false;
+      return;
+    }
 
     final mediaWidth = MediaQuery.of(context).size.width;
     final int adWidth = (maxWidth != null && maxWidth.isFinite && maxWidth > 0)

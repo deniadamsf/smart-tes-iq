@@ -16,10 +16,13 @@ class VersionCheckService {
       'https://play.google.com/store/apps/details?id=com.cellanomadigital.smart_tes_iq';
 
   // Fallback jika MethodChannel gagal dipanggil
-  static const String _fallbackVersionName = '2.3.6';
-  static const int _fallbackVersionCode = 20;
+  static const String _fallbackVersionName = '2.3.8';
+  static const int _fallbackVersionCode = 22;
 
   static bool _isDialogShowing = false;
+  static bool _isChecking = false;
+  static DateTime? _lastCheckedAt;
+  static const Duration _checkCooldown = Duration(minutes: 15);
 
   /// Mengambil versi aplikasi saat ini langsung dari PackageManager Android.
   static Future<Map<String, dynamic>> _getCurrentVersion() async {
@@ -67,8 +70,13 @@ class VersionCheckService {
   /// Mengecek versi minimal ke server hosting dan menampilkan dialog Force Update
   /// apabila versi aplikasi pengguna masih di bawah batas minimal.
   static Future<void> checkAndEnforceUpdate(BuildContext context) async {
-    if (_isDialogShowing) return;
+    if (_isDialogShowing || _isChecking) return;
+    if (_lastCheckedAt != null &&
+        DateTime.now().difference(_lastCheckedAt!) < _checkCooldown) {
+      return;
+    }
 
+    _isChecking = true;
     try {
       final current = await _getCurrentVersion();
       final String currentVersionName = current['versionName'] as String;
@@ -82,6 +90,7 @@ class VersionCheckService {
           .timeout(const Duration(seconds: 6));
 
       if (response.statusCode != 200) return;
+      _lastCheckedAt = DateTime.now();
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       final String minVersion = (data['min_version'] ?? currentVersionName).toString();
@@ -117,6 +126,8 @@ class VersionCheckService {
       );
     } catch (e) {
       debugPrint('[VersionCheckService] Gagal cek versi: $e');
+    } finally {
+      _isChecking = false;
     }
   }
 

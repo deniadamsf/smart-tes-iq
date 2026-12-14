@@ -10,11 +10,14 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:easy_localization/easy_localization.dart';
+import '../helpers/ai_proxy_helper.dart';
 import '../helpers/database_helper.dart';
 import '../services/auth_service.dart';
 import '../helpers/rewarded_ad_manager.dart';
 import '../helpers/test_label_helper.dart';
 import '../helpers/game_high_score_helper.dart';
+import '../widgets/iq_progress_chart_card.dart';
+import '../widgets/pro_certificate_sheet.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -55,6 +58,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _kesimpulanSingkat = "";
 
   List<Map<String, dynamic>> _completedTestsDetail = [];
+  List<Map<String, dynamic>> _proTrendPoints = [];
+  List<Map<String, dynamic>> _cognitiveTrendPoints = [];
   Map<String, int> _gameHighScores = {};
   bool _showAllHistory = false;
   String _generatingTestName = "";
@@ -193,23 +198,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
     for (var test in results) {
       String name = test['test_name'];
       String rawAnalysis = test['ai_analysis'] ?? "";
-      bool hasValidAnalysis =
-          rawAnalysis.isNotEmpty && !rawAnalysis.contains('Menunggu');
 
       if (name == 'Tes IQ Komprehensif (PRO)') {
         iqProList.add(test);
         continue;
       }
       if (name == 'Tes Wartegg (AI)') {
-        if (hasValidAnalysis) warteggList.add(test);
+        warteggList.add(test);
         continue;
       }
       if (name == 'Tes EQ (AI)') {
-        if (hasValidAnalysis) eqList.add(test);
+        eqList.add(test);
         continue;
       }
       if (name == 'Tes SQ (AI)') {
-        if (hasValidAnalysis) sqList.add(test);
+        sqList.add(test);
         continue;
       }
 
@@ -387,6 +390,65 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
     }
 
+    final List<Map<String, dynamic>> sortedProAsc =
+        List<Map<String, dynamic>>.from(iqProList)
+          ..sort((a, b) => (a['id'] as int? ?? 0).compareTo(b['id'] as int? ?? 0));
+    final List<Map<String, dynamic>> proTrend = (sortedProAsc.length > 10
+            ? sortedProAsc.sublist(sortedProAsc.length - 10)
+            : sortedProAsc)
+        .map((r) => <String, dynamic>{
+              'score': r['score'] as int? ?? 0,
+              'date': r['created_at'],
+            })
+        .toList();
+
+    final List<Map<String, dynamic>> cognitiveRows = results.where((r) {
+      final String n = (r['test_name'] ?? '').toString();
+      if (n.contains('(PRO)')) return false;
+      return n.contains('Verbal') ||
+          n.contains('Analogy') ||
+          n.contains('Deret') ||
+          n.contains('Sequence') ||
+          n.contains('Logis') ||
+          n.contains('Reasoning') ||
+          n.contains('Spasial') ||
+          n.contains('Spatial') ||
+          n.contains('Klasifikasi') ||
+          n.contains('Classification') ||
+          n.contains('Silogisme') ||
+          n.contains('Syllogism');
+    }).toList()
+      ..sort((a, b) => (a['id'] as int? ?? 0).compareTo(b['id'] as int? ?? 0));
+
+    final List<Map<String, dynamic>> cogTrend = (cognitiveRows.length > 10
+            ? cognitiveRows.sublist(cognitiveRows.length - 10)
+            : cognitiveRows)
+        .map((r) {
+      final String n = (r['test_name'] ?? '').toString();
+      String shortLabel = 'TES';
+      if (n.contains('Verbal') || n.contains('Analogy')) {
+        shortLabel = 'VRB';
+      } else if (n.contains('Deret') || n.contains('Sequence')) {
+        shortLabel = 'DRT';
+      } else if (n.contains('Logis') ||
+          n.contains('Reasoning') ||
+          n.contains('Silogisme')) {
+        shortLabel = 'LOG';
+      } else if (n.contains('Spasial') || n.contains('Spatial')) {
+        shortLabel = 'SPS';
+      } else if (n.contains('Klasifikasi') || n.contains('Classification')) {
+        shortLabel = 'KLS';
+      }
+      final int s = r['score'] as int? ?? 0;
+      final int t = r['total_questions'] as int? ?? 1;
+      final int pct = t > 0 ? ((s / t) * 100).round().clamp(0, 100) : 0;
+      return <String, dynamic>{
+        'score': pct,
+        'label': shortLabel,
+        'date': r['created_at'],
+      };
+    }).toList();
+
     if (!mounted) return;
     setState(() {
       _iqProHistory = iqProList;
@@ -394,6 +456,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _eqHistory = eqList;
       _sqHistory = sqList;
       _completedTestsDetail = completedDetail;
+      _proTrendPoints = proTrend;
+      _cognitiveTrendPoints = cogTrend;
       _categoryScores = catScores;
       _kesimpulanSingkat = summaryText;
       _iqFreeScore = iqFree;
@@ -522,6 +586,143 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  String _getIqCategoryLabel(int iq) {
+    if (iq >= 130) return 'profile.iq_genius'.tr();
+    if (iq >= 120) return 'profile.iq_superior'.tr();
+    if (iq >= 110) return 'profile.iq_above_avg'.tr();
+    if (iq >= 90) return 'profile.iq_avg'.tr();
+    return 'profile.iq_below_avg'.tr();
+  }
+
+  bool _isPendingAiAnalysis(String text) {
+    return text.trim().isEmpty ||
+        text.contains('Menunggu') ||
+        text.contains('[AI_PENDING]') ||
+        text.contains('belum dapat dimuat') ||
+        text.contains('could not be loaded');
+  }
+
+  Future<String?> _retryPremiumHistoryAI(Map<String, dynamic> item) async {
+    final String testName = (item['test_name'] ?? '').toString();
+    final int rowId = item['id'] as int? ?? 0;
+    final int score = item['score'] as int? ?? 0;
+    final int totalQ = item['total_questions'] as int? ?? 1;
+    final String oldAnalysis = (item['ai_analysis'] ?? '').toString();
+
+    String? prompt;
+    String codeSuffix = '';
+
+    if (testName == 'Tes IQ Komprehensif (PRO)') {
+      int totalCorrect = 0;
+      String breakdownText = '- Total: $score IQ ($totalQ)';
+      final prefs = await SharedPreferences.getInstance();
+      final List<String> rawHistory = prefs.getStringList('iq_pro_history') ?? [];
+      for (final raw in rawHistory) {
+        try {
+          final map = jsonDecode(raw) as Map<String, dynamic>;
+          if (map['db_id'] == rowId ||
+              (map['iq'] == score && map['total_q'] == totalQ)) {
+            totalCorrect = map['score'] as int? ?? 0;
+            final b = (map['breakdown'] ?? '').toString().trim();
+            if (b.isNotEmpty) breakdownText = b;
+            break;
+          }
+        } catch (_) {}
+      }
+      prompt = 'iq_pro_dashboard.prompt_ai'.tr(args: [
+        score.toString(),
+        totalCorrect.toString(),
+        totalQ.toString(),
+        breakdownText,
+        score.toString(),
+      ]);
+    } else if (testName == 'Tes EQ (AI)') {
+      final match = RegExp(r'\[KODE:\s*(.*?)\]').firstMatch(oldAnalysis);
+      final rawCat = match != null ? match.group(1)! : 'Cukup / Rata-rata';
+      codeSuffix = '\n\n[KODE: $rawCat]';
+      String displayCategory = rawCat;
+      if (rawCat == 'Sangat Tinggi') displayCategory = 'eq_test.cat_very_high'.tr();
+      else if (rawCat == 'Tinggi / Stabil') displayCategory = 'eq_test.cat_high'.tr();
+      else if (rawCat == 'Cukup / Rata-rata') displayCategory = 'eq_test.cat_avg'.tr();
+      else if (rawCat == 'Rendah') displayCategory = 'eq_test.cat_low'.tr();
+
+      final sa = RegExp(r'(\d+)\s*/\s*28').allMatches(oldAnalysis).toList();
+      final sr = RegExp(r'(\d+)\s*/\s*40').firstMatch(oldAnalysis)?.group(1) ?? '0';
+      final mo = RegExp(r'(\d+)\s*/\s*24').firstMatch(oldAnalysis)?.group(1) ?? '0';
+      final ss = RegExp(r'(\d+)\s*/\s*52').firstMatch(oldAnalysis)?.group(1) ?? '0';
+      final saVal = sa.isNotEmpty ? (sa.first.group(1) ?? '0') : '0';
+      final emVal = sa.length > 1 ? (sa[1].group(1) ?? '0') : '0';
+
+      prompt = 'eq_test.prompt_ai'.tr(args: [
+        score.toString(),
+        displayCategory,
+        saVal,
+        sr,
+        mo,
+        emVal,
+        ss,
+      ]);
+    } else if (testName == 'Tes SQ (AI)') {
+      final match = RegExp(r'\[KODE:\s*(.*?)\]').firstMatch(oldAnalysis);
+      final rawCat = match != null ? match.group(1)! : 'Cukup Sadar (Rata-rata)';
+      codeSuffix = '\n\n[KODE: $rawCat]';
+      String displayCategory = rawCat;
+      if (rawCat == 'Tingkat Pencerahan / Sangat Bijaksana') {
+        displayCategory = 'sq_test.cat_enlightened'.tr();
+      } else if (rawCat == 'Tinggi (Sadar & Bertumbuh)') {
+        displayCategory = 'sq_test.cat_high'.tr();
+      } else if (rawCat == 'Cukup Sadar (Rata-rata)') {
+        displayCategory = 'sq_test.cat_avg'.tr();
+      } else if (rawCat == 'Perlu Bimbingan') {
+        displayCategory = 'sq_test.cat_need_guidance'.tr();
+      }
+
+      prompt = 'sq_test.prompt_ai'.tr(args: [score.toString(), displayCategory]);
+    }
+
+    if (prompt == null) return null;
+
+    final String? fetched = await AiProxyHelper.generateText(
+      prompt: prompt,
+      model: 'gemini-2.5-flash',
+    );
+    if (fetched == null) return null;
+
+    final String finalText = '$fetched$codeSuffix';
+    if (rowId > 0) {
+      await DatabaseHelper.instance.updateTestAnalysisById(rowId, finalText);
+    } else {
+      await DatabaseHelper.instance.updateLatestTestAnalysis(testName, finalText);
+    }
+
+    if (testName == 'Tes IQ Komprehensif (PRO)') {
+      final prefs = await SharedPreferences.getInstance();
+      final List<String> rawHistory = prefs.getStringList('iq_pro_history') ?? [];
+      bool changed = false;
+      final List<String> updatedHistory = rawHistory.map((raw) {
+        try {
+          final map = jsonDecode(raw) as Map<String, dynamic>;
+          if (!changed &&
+              (map['db_id'] == rowId ||
+                  (map['iq'] == score && map['ai_pending'] == true))) {
+            map['analysis'] = fetched;
+            map['ai_pending'] = false;
+            changed = true;
+            return jsonEncode(map);
+          }
+        } catch (_) {}
+        return raw;
+      }).toList();
+      if (changed) {
+        await prefs.setStringList('iq_pro_history', updatedHistory);
+      }
+    }
+
+    AuthService().syncDataNow();
+    await _loadCertificateData();
+    return finalText;
+  }
+
   void _showPremiumHistoryDialog(
     String title,
     IconData icon,
@@ -530,127 +731,286 @@ class _ProfileScreenState extends State<ProfileScreen> {
   ) {
     final sortedHistory = List<Map<String, dynamic>>.from(historyList)
       ..sort((a, b) => (b['id'] as int? ?? 0).compareTo(a['id'] as int? ?? 0));
+    int? retryingRowId;
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            Icon(icon, color: color),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'profile.history_title'.tr(args: [title]),
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(
+            children: [
+              Icon(icon, color: color),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'profile.history_title'.tr(args: [title]),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
+              ),
+            ],
+          ),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: sortedHistory.isEmpty
+                ? Text('profile.history_empty'.tr(args: [title]))
+                : ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: sortedHistory.length,
+                    itemBuilder: (context, index) {
+                      final entry = sortedHistory[index];
+                      final int rowId = entry['id'] as int? ?? index;
+                      final String testName =
+                          (entry['test_name'] ?? '').toString();
+                      final bool isProIq =
+                          testName == 'Tes IQ Komprehensif (PRO)';
+                      String label = index == 0
+                          ? 'profile.history_latest'.tr()
+                          : 'profile.history_past'.tr(
+                              args: [(sortedHistory.length - index).toString()],
+                            );
+                      if (isProIq) {
+                        label = '$label • IQ ${entry['score'] ?? 0}';
+                      }
+                      final String analysis =
+                          (entry['ai_analysis'] ?? '').toString();
+                      final bool isPending = _isPendingAiAnalysis(analysis);
+                      final bool canRetryAi = isPending &&
+                          (testName == 'Tes IQ Komprehensif (PRO)' ||
+                              testName == 'Tes EQ (AI)' ||
+                              testName == 'Tes SQ (AI)');
+
+                      return Card(
+                        elevation: 1,
+                        margin: const EdgeInsets.only(bottom: 10),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: ExpansionTile(
+                          title: Text(
+                            label,
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                              color: color,
+                            ),
+                          ),
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.all(12.0),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (canRetryAi) ...[
+                                    Container(
+                                      margin: const EdgeInsets.only(bottom: 12),
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                        color: Colors.orange.shade50,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: Colors.orange.shade300,
+                                        ),
+                                      ),
+                                      child: SizedBox(
+                                        width: double.infinity,
+                                        child: ElevatedButton.icon(
+                                          onPressed: retryingRowId != null
+                                              ? null
+                                              : () async {
+                                                  setDialogState(
+                                                    () => retryingRowId = rowId,
+                                                  );
+                                                  final updatedText =
+                                                      await _retryPremiumHistoryAI(
+                                                    entry,
+                                                  );
+                                                  if (!context.mounted) return;
+                                                  setDialogState(() {
+                                                    retryingRowId = null;
+                                                    if (updatedText != null) {
+                                                      sortedHistory[index] =
+                                                          Map<String, dynamic>.from(
+                                                        entry,
+                                                      )..['ai_analysis'] =
+                                                              updatedText;
+                                                    }
+                                                  });
+                                                  if (mounted) {
+                                                    ScaffoldMessenger.of(
+                                                      this.context,
+                                                    ).showSnackBar(
+                                                      SnackBar(
+                                                        content: Text(
+                                                          updatedText != null
+                                                              ? 'profile.msg_retry_ai_success'
+                                                                  .tr()
+                                                              : 'profile.msg_retry_ai_fail'
+                                                                  .tr(),
+                                                        ),
+                                                        backgroundColor:
+                                                            updatedText != null
+                                                                ? Colors.green
+                                                                : Colors.red,
+                                                      ),
+                                                    );
+                                                  }
+                                                },
+                                          icon: retryingRowId == rowId
+                                              ? const SizedBox(
+                                                  width: 14,
+                                                  height: 14,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                    strokeWidth: 2,
+                                                    color: Colors.white,
+                                                  ),
+                                                )
+                                              : const Icon(
+                                                  Icons.refresh_rounded,
+                                                  size: 16,
+                                                ),
+                                          label: Text(
+                                            'profile.btn_retry_ai'.tr(),
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor:
+                                                Colors.orange.shade800,
+                                            foregroundColor: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  MarkdownBody(
+                                    data: analysis,
+                                    styleSheet: MarkdownStyleSheet(
+                                      p: const TextStyle(
+                                        fontSize: 13,
+                                        height: 1.5,
+                                        color: Colors.black87,
+                                      ),
+                                      strong: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                      listBullet: TextStyle(color: color),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 15),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    alignment: WrapAlignment.end,
+                                    children: [
+                                      if (isProIq)
+                                        ElevatedButton.icon(
+                                          onPressed: () {
+                                            final int iq =
+                                                entry['score'] as int? ?? 0;
+                                            final int totalQ =
+                                                entry['total_questions']
+                                                        as int? ??
+                                                    0;
+                                            final DateTime dt = DateTime.tryParse(
+                                                  (entry['created_at'] ?? '')
+                                                      .toString()
+                                                      .replaceFirst(' ', 'T'),
+                                                ) ??
+                                                DateTime.now();
+                                            showProCertificateSheet(
+                                              context,
+                                              iqScore: iq,
+                                              iqCategory:
+                                                  _getIqCategoryLabel(iq),
+                                              totalCorrect: 0,
+                                              totalQuestions: totalQ,
+                                              testDate: dt,
+                                              initialParticipantName:
+                                                  _isLoggedIn ? _userName : null,
+                                            );
+                                          },
+                                          icon: const Icon(
+                                            Icons.workspace_premium_rounded,
+                                            size: 16,
+                                          ),
+                                          label: Text(
+                                            'profile.btn_certificate'.tr(),
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor:
+                                                const Color(0xFF0D47A1),
+                                            foregroundColor: Colors.white,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                          ),
+                                        ),
+                                      OutlinedButton.icon(
+                                        onPressed: () {
+                                          SharePlus.instance.share(
+                                            ShareParams(
+                                              text:
+                                                  'profile.share_analysis_text'
+                                                      .tr(
+                                                args: [title, analysis],
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                        icon: Icon(
+                                          Icons.share,
+                                          size: 16,
+                                          color: color,
+                                        ),
+                                        label: Text(
+                                          'profile.btn_share_analysis'.tr(),
+                                          style: TextStyle(
+                                            color: color,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        style: OutlinedButton.styleFrom(
+                                          side: BorderSide(color: color),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(
+                'profile.btn_close'.tr(),
+                style: TextStyle(color: color, fontWeight: FontWeight.bold),
               ),
             ),
           ],
         ),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: sortedHistory.isEmpty
-              ? Text('profile.history_empty'.tr(args: [title]))
-              : ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: sortedHistory.length,
-                  itemBuilder: (context, index) {
-                    String label = index == 0
-                        ? 'profile.history_latest'.tr()
-                        : 'profile.history_past'.tr(
-                            args: [(sortedHistory.length - index).toString()],
-                          );
-                    String analysis =
-                        sortedHistory[index]['ai_analysis'] ?? "";
-
-                    return Card(
-                      elevation: 1,
-                      margin: const EdgeInsets.only(bottom: 10),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: ExpansionTile(
-                        title: Text(
-                          label,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
-                            color: color,
-                          ),
-                        ),
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.all(12.0),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                MarkdownBody(
-                                  data: analysis,
-                                  styleSheet: MarkdownStyleSheet(
-                                    p: const TextStyle(
-                                      fontSize: 13,
-                                      height: 1.5,
-                                      color: Colors.black87,
-                                    ),
-                                    strong: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                    listBullet: TextStyle(color: color),
-                                  ),
-                                ),
-                                const SizedBox(height: 15),
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: OutlinedButton.icon(
-                                    onPressed: () {
-                                      Share.share(
-                                        'profile.share_analysis_text'.tr(
-                                          args: [title, analysis],
-                                        ),
-                                      );
-                                    },
-                                    icon: Icon(
-                                      Icons.share,
-                                      size: 16,
-                                      color: color,
-                                    ),
-                                    label: Text(
-                                      'profile.btn_share_analysis'.tr(),
-                                      style: TextStyle(
-                                        color: color,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    style: OutlinedButton.styleFrom(
-                                      side: BorderSide(color: color),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(
-              'profile.btn_close'.tr(),
-              style: TextStyle(color: color, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1872,6 +2232,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     ),
                                   ],
                                 ),
+                              ),
+                              const SizedBox(height: 24),
+
+                              // 1B. GRAFIK PERKEMBANGAN SKOR & PERBANDINGAN IQ
+                              _buildSectionHeader(
+                                Icons.trending_up_rounded,
+                                'profile.progress_section_title'.tr(),
+                              ),
+                              IqProgressChartCard(
+                                iqRegulerScore: _iqFreeScore,
+                                iqProHighestScore: _iqProHighestScore,
+                                proTrendPoints: _proTrendPoints,
+                                cognitiveTrendPoints: _cognitiveTrendPoints,
                               ),
                               const SizedBox(height: 24),
 

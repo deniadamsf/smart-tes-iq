@@ -22,6 +22,7 @@ class _MathRushGameScreenState extends State<MathRushGameScreen> {
 
   int _score = 0;
   int _highScore = 0;
+  int _initialHighScore = 0;
   int _timeLeft = 60;
   Timer? _timer;
 
@@ -39,12 +40,16 @@ class _MathRushGameScreenState extends State<MathRushGameScreen> {
   Future<void> _loadHighScore() async {
     final best = await GameHighScoreHelper.getHighScore(GameHighScoreHelper.kMathRush);
     if (mounted) {
-      setState(() => _highScore = best);
+      setState(() {
+        _highScore = best;
+        _initialHighScore = best;
+      });
     }
   }
 
   void _startGame(String levelKey) {
     setState(() {
+      _initialHighScore = _highScore;
       _difficulty = levelKey;
       _isPlaying = true;
       _isGameOver = false;
@@ -68,6 +73,7 @@ class _MathRushGameScreenState extends State<MathRushGameScreen> {
         _timeLeft = 15;
       });
       _startTimer();
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('game_menu.msg_continue_15s'.tr()),
@@ -87,6 +93,12 @@ class _MathRushGameScreenState extends State<MathRushGameScreen> {
         _endGame();
       }
     });
+  }
+
+  String _formatTime(int seconds) {
+    int m = seconds ~/ 60;
+    int s = seconds % 60;
+    return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
   void _generateQuestion() {
@@ -172,29 +184,26 @@ class _MathRushGameScreenState extends State<MathRushGameScreen> {
   }
 
   void _checkAnswer(int selectedAnswer) {
+    if (!_isPlaying || _isGameOver) return;
     if (selectedAnswer == _correctAnswer) {
       int poin = _difficulty == 'easy' ? 10 : _difficulty == 'medium' ? 20 : 30;
-      final int nextScore = _score + poin;
       setState(() {
-        _score = nextScore;
-        if (nextScore > _highScore) {
-          _highScore = nextScore;
-          _isNewHighScore = true;
-        }
+        _score += poin;
       });
-      GameHighScoreHelper.updateHighScore(GameHighScoreHelper.kMathRush, nextScore);
       _generateQuestion();
     } else {
       setState(() {
         _score = (_score - 5 < 0) ? 0 : _score - 5;
       });
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('math_rush.msg_wrong'.tr()),
           backgroundColor: Colors.red,
-          duration: const Duration(milliseconds: 300),
+          duration: const Duration(milliseconds: 500),
         ),
       );
+      _generateQuestion();
     }
   }
 
@@ -203,13 +212,15 @@ class _MathRushGameScreenState extends State<MathRushGameScreen> {
     final isNew = await GameHighScoreHelper.updateHighScore(
       GameHighScoreHelper.kMathRush,
       _score,
+      baselineBest: _initialHighScore,
+    );
+    final best = await GameHighScoreHelper.getHighScore(
+      GameHighScoreHelper.kMathRush,
     );
     if (!mounted) return;
     setState(() {
-      if (isNew || _score > _highScore) {
-        _highScore = _score;
-        _isNewHighScore = true;
-      }
+      _highScore = best;
+      _isNewHighScore = isNew;
       _isPlaying = false;
       _isGameOver = true;
     });
@@ -384,7 +395,7 @@ class _MathRushGameScreenState extends State<MathRushGameScreen> {
                     Icon(Icons.timer, color: _timeLeft <= 10 ? Colors.red : const Color(0xFF0D47A1)),
                     const SizedBox(width: 6),
                     Text(
-                      '00:${_timeLeft.toString().padLeft(2, '0')}',
+                      _formatTime(_timeLeft),
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.bold,

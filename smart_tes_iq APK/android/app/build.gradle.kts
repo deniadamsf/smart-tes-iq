@@ -59,6 +59,12 @@ android {
             )
         }
     }
+
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
 }
 
 flutter {

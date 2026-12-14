@@ -95,7 +95,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         VersionCheckService.checkAndEnforceUpdate(context);
       }
     });
-    RewardedAdManager.loadAd(); // Pastikan iklan video selalu siap di memori
     _loadProgress();
     _loadTopWinners();
     _checkInitialConnectivity();
@@ -113,7 +112,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }, onError: (error) {
       print("Error IAP: $error");
     });
-    _loadProducts();
+    Future.delayed(const Duration(milliseconds: 800), () {
+      if (mounted) _loadProducts();
+    });
   }
 
   @override

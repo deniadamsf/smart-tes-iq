@@ -1,8 +1,6 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'dart:typed_data';
-import 'dart:convert';
-import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'dart:async';
@@ -12,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:easy_localization/easy_localization.dart'; // BARU: Untuk terjemahan
 
 import '../data/sq_data.dart';
+import '../helpers/ai_proxy_helper.dart';
 import '../helpers/database_helper.dart';
 import '../services/auth_service.dart';
 
@@ -342,6 +341,7 @@ class SqResultScreen extends StatefulWidget {
 
 class _SqResultScreenState extends State<SqResultScreen> {
   bool _isLoadingAI = true;
+  bool _aiFailed = false;
   bool _isSharing = false;
   String _aiAnalysis = "";
 
@@ -354,58 +354,68 @@ class _SqResultScreenState extends State<SqResultScreen> {
   }
 
   Future<void> _generateAutomaticAiAnalysis() async {
-    try {
-      final String proxyUrl = "https://smarttesiq.cellanoma.my.id/public/gemini_proxy.php?model=gemini-2.5-flash";
-      final String appSecret = "CLARA_RAHASIA_123_SUPER_AMAN";
+    setState(() {
+      _isLoadingAI = true;
+      _aiFailed = false;
+    });
 
-      // Translasi kategori khusus untuk prompt AI
-      String displayCategory = widget.category;
-      if (widget.category == "Tingkat Pencerahan / Sangat Bijaksana") displayCategory = 'sq_test.cat_enlightened'.tr();
-      else if (widget.category == "Tinggi (Sadar & Bertumbuh)") displayCategory = 'sq_test.cat_high'.tr();
-      else if (widget.category == "Cukup Sadar (Rata-rata)") displayCategory = 'sq_test.cat_avg'.tr();
-      else if (widget.category == "Perlu Bimbingan") displayCategory = 'sq_test.cat_need_guidance'.tr();
+    // Translasi kategori khusus untuk prompt AI
+    String displayCategory = widget.category;
+    if (widget.category == "Tingkat Pencerahan / Sangat Bijaksana") displayCategory = 'sq_test.cat_enlightened'.tr();
+    else if (widget.category == "Tinggi (Sadar & Bertumbuh)") displayCategory = 'sq_test.cat_high'.tr();
+    else if (widget.category == "Cukup Sadar (Rata-rata)") displayCategory = 'sq_test.cat_avg'.tr();
+    else if (widget.category == "Perlu Bimbingan") displayCategory = 'sq_test.cat_need_guidance'.tr();
 
-      final String prompt = 'sq_test.prompt_ai'.tr(args: [
+    final String prompt = 'sq_test.prompt_ai'.tr(args: [
+      widget.totalScore.toString(),
+      displayCategory
+    ]);
+
+    final String? aiText = await AiProxyHelper.generateText(
+      prompt: prompt,
+      model: 'gemini-2.5-flash',
+    );
+
+    if (!mounted) return;
+
+    if (aiText != null) {
+      setState(() {
+        _aiAnalysis = aiText;
+        _aiFailed = false;
+        _isLoadingAI = false;
+      });
+
+      await DatabaseHelper.instance.updateLatestTestAnalysis(
+        'Tes SQ (AI)',
+        '$aiText \n\n[KODE: ${widget.category}]',
+      );
+      AuthService().syncDataNow();
+    } else {
+      final String fallback = 'sq_test.fallback_report_template'.tr(args: [
         widget.totalScore.toString(),
-        displayCategory
+        displayCategory,
       ]);
 
-      final response = await http.post(
-        Uri.parse(proxyUrl),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $appSecret',
-        },
-        body: jsonEncode({
-          "contents": [{"parts": [{"text": prompt}]}]
-        }),
+      setState(() {
+        _aiAnalysis = fallback;
+        _aiFailed = true;
+        _isLoadingAI = false;
+      });
+
+      await DatabaseHelper.instance.updateLatestTestAnalysis(
+        'Tes SQ (AI)',
+        '$fallback \n\n[AI_PENDING] [KODE: ${widget.category}]',
       );
+      AuthService().syncDataNow();
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        final aiText = data['candidates'][0]['content']['parts'][0]['text'];
-
-        if (!mounted) return;
-        setState(() {
-          _aiAnalysis = aiText;
-          _isLoadingAI = false;
-        });
-
-        // Simpan tetap menggunakan widget.category asli (Indo) untuk database
-        await DatabaseHelper.instance.updateLatestTestAnalysis(
-          'Tes SQ (AI)',
-          '$_aiAnalysis \n\n[KODE: ${widget.category}]',
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('sq_test.ai_fallback_notice'.tr()),
+            backgroundColor: Colors.orange.shade800,
+          ),
         );
-
-        AuthService().syncDataNow();
-      } else {
-        throw Exception('Status: ${response.statusCode}');
       }
-
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _isLoadingAI = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('sq_test.error_ai'.tr(args: [e.toString()]))));
     }
   }
 
@@ -428,14 +438,18 @@ class _SqResultScreenState extends State<SqResultScreen> {
       else if (widget.category == "Cukup Sadar (Rata-rata)") uiCategory = 'sq_test.cat_avg'.tr();
       else if (widget.category == "Perlu Bimbingan") uiCategory = 'sq_test.cat_need_guidance'.tr();
 
-      await Share.shareXFiles(
-        [XFile(imagePath.path)],
-        text: 'sq_test.share_poster_text'.tr(args: [widget.totalScore.toString(), uiCategory]),
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(imagePath.path)],
+          text: 'sq_test.share_poster_text'.tr(args: [widget.totalScore.toString(), uiCategory]),
+        ),
       );
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('sq_test.msg_share_fail'.tr(args: [e.toString()]))));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('sq_test.msg_share_fail'.tr(args: [e.toString()]))));
+      }
     }
-    setState(() => _isSharing = false);
+    if (mounted) setState(() => _isSharing = false);
   }
 
   @override
@@ -560,13 +574,49 @@ class _SqResultScreenState extends State<SqResultScreen> {
                             Text('sq_test.result_loading_ai'.tr(), style: const TextStyle(color: Colors.grey, fontStyle: FontStyle.italic)),
                           ],
                         )
-                            : MarkdownBody(
-                            data: _aiAnalysis,
-                            selectable: true,
-                            styleSheet: MarkdownStyleSheet(
-                              p: const TextStyle(height: 1.6, fontSize: 14),
-                              strong: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black),
-                            )
+                            : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (_aiFailed) ...[
+                              Container(
+                                margin: const EdgeInsets.only(bottom: 16),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Colors.orange.shade50,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: Colors.orange.shade300),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text(
+                                      'sq_test.ai_fallback_notice'.tr(),
+                                      style: TextStyle(fontSize: 12, color: Colors.orange.shade900, height: 1.4),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    ElevatedButton.icon(
+                                      onPressed: _generateAutomaticAiAnalysis,
+                                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                                      label: Text('sq_test.btn_retry_ai'.tr(), style: const TextStyle(fontWeight: FontWeight.bold)),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.orange.shade800,
+                                        foregroundColor: Colors.white,
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                            MarkdownBody(
+                                data: _aiAnalysis,
+                                selectable: true,
+                                styleSheet: MarkdownStyleSheet(
+                                  p: const TextStyle(height: 1.6, fontSize: 14),
+                                  strong: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black),
+                                )
+                            ),
+                          ],
                         ),
                       ),
                     ],

@@ -19,11 +19,14 @@ class _MemoryMatchGameScreenState extends State<MemoryMatchGameScreen> {
   bool _isLevelClear = false;
   bool _hasUsedContinueAd = false;
   bool _isNewHighScore = false;
+  bool _hasClearedAnyLevel = false;
 
   int _level = 1;
   int _highLevel = 0;
+  int _initialHighLevel = 0;
   int _timeLeft = 60;
   Timer? _timer;
+  Timer? _flipBackTimer;
 
   List<IconData> _cards = [];
   List<bool> _isFlipped = [];
@@ -50,12 +53,18 @@ class _MemoryMatchGameScreenState extends State<MemoryMatchGameScreen> {
   Future<void> _loadHighScore() async {
     final best = await GameHighScoreHelper.getHighScore(GameHighScoreHelper.kMemoryMatch);
     if (mounted) {
-      setState(() => _highLevel = best);
+      setState(() {
+        _highLevel = best;
+        _initialHighLevel = best;
+      });
     }
   }
 
   void _startGame() {
+    _flipBackTimer?.cancel();
     setState(() {
+      _initialHighLevel = _highLevel;
+      _hasClearedAnyLevel = false;
       _isPlaying = true;
       _isGameOver = false;
       _isLevelClear = false;
@@ -66,27 +75,31 @@ class _MemoryMatchGameScreenState extends State<MemoryMatchGameScreen> {
     });
 
     RewardedAdManager.loadAd();
-    _updateRecordIfNeeded(1);
     _startTimer();
     _setupLevel();
   }
 
-  Future<void> _updateRecordIfNeeded(int reachedLevel) async {
-    if (reachedLevel > _highLevel) {
-      setState(() {
-        _highLevel = reachedLevel;
-        _isNewHighScore = true;
-      });
-    }
-    await GameHighScoreHelper.updateHighScore(
+  Future<void> _saveReachedLevel(int reachedLevel) async {
+    final isNew = await GameHighScoreHelper.updateHighScore(
       GameHighScoreHelper.kMemoryMatch,
       reachedLevel,
+      baselineBest: _initialHighLevel,
     );
+    final best = await GameHighScoreHelper.getHighScore(
+      GameHighScoreHelper.kMemoryMatch,
+    );
+    if (mounted) {
+      setState(() {
+        _highLevel = best;
+        _isNewHighScore = isNew;
+      });
+    }
   }
 
   void _continueWithAd() {
     RewardedAdManager.showAd(context, () {
       if (!mounted) return;
+      _flipBackTimer?.cancel();
       setState(() {
         _hasUsedContinueAd = true;
         _isGameOver = false;
@@ -100,6 +113,7 @@ class _MemoryMatchGameScreenState extends State<MemoryMatchGameScreen> {
         }
       });
       _startTimer();
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('game_menu.msg_continue_15s'.tr()),
@@ -117,11 +131,12 @@ class _MemoryMatchGameScreenState extends State<MemoryMatchGameScreen> {
       _isLevelClear = false;
       _timeLeft += 15;
     });
-    _updateRecordIfNeeded(nextLvl);
+    _saveReachedLevel(nextLvl);
     _setupLevel();
   }
 
   void _setupLevel() {
+    _flipBackTimer?.cancel();
     int pairCount = min(4 + (_level * 2), 16);
 
     List<IconData> shuffledIcons = List.from(_allIcons)..shuffle();
@@ -141,7 +156,7 @@ class _MemoryMatchGameScreenState extends State<MemoryMatchGameScreen> {
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (_timeLeft > 0 && !_isLevelClear) {
         setState(() => _timeLeft--);
-      } else if (_timeLeft <= 0) {
+      } else if (_timeLeft <= 0 && !_isLevelClear) {
         _endGame();
       }
     });
@@ -192,18 +207,24 @@ class _MemoryMatchGameScreenState extends State<MemoryMatchGameScreen> {
         _checkWinCondition();
       } else {
         setState(() {
-          _timeLeft -= 5;
+          _timeLeft -= 2;
           if (_timeLeft < 0) _timeLeft = 0;
         });
         _showTimeIndicator('memory_match.penalty_indicator', Colors.red);
 
+        final int prevIdx = _previousIndex;
         if (_timeLeft <= 0) {
-          _endGame();
+          _flipBackTimer?.cancel();
+          _flipBackTimer = Timer(const Duration(milliseconds: 400), () {
+            if (mounted && _isPlaying && !_isGameOver) {
+              _endGame();
+            }
+          });
           return;
         }
 
-        final int prevIdx = _previousIndex;
-        Timer(const Duration(milliseconds: 700), () {
+        _flipBackTimer?.cancel();
+        _flipBackTimer = Timer(const Duration(milliseconds: 700), () {
           if (mounted && _isPlaying && !_isGameOver) {
             setState(() {
               _isFlipped[prevIdx] = false;
@@ -219,25 +240,37 @@ class _MemoryMatchGameScreenState extends State<MemoryMatchGameScreen> {
 
   void _checkWinCondition() {
     if (!_isMatched.contains(false)) {
-      _updateRecordIfNeeded(_level);
+      _hasClearedAnyLevel = true;
       setState(() {
         _isLevelClear = true;
       });
+      _saveReachedLevel(_level);
     }
   }
 
   Future<void> _endGame() async {
     _timer?.cancel();
-    final isNew = await GameHighScoreHelper.updateHighScore(
-      GameHighScoreHelper.kMemoryMatch,
-      _level,
-    );
+    _flipBackTimer?.cancel();
+    bool isNew = false;
+    int best = _initialHighLevel;
+    if (_hasClearedAnyLevel) {
+      isNew = await GameHighScoreHelper.updateHighScore(
+        GameHighScoreHelper.kMemoryMatch,
+        _level,
+        baselineBest: _initialHighLevel,
+      );
+      best = await GameHighScoreHelper.getHighScore(
+        GameHighScoreHelper.kMemoryMatch,
+      );
+    } else {
+      best = await GameHighScoreHelper.getHighScore(
+        GameHighScoreHelper.kMemoryMatch,
+      );
+    }
     if (!mounted) return;
     setState(() {
-      if (isNew || _level > _highLevel) {
-        _highLevel = _level;
-        _isNewHighScore = true;
-      }
+      _highLevel = best;
+      _isNewHighScore = isNew;
       _isPlaying = false;
       _isGameOver = true;
     });
@@ -246,6 +279,7 @@ class _MemoryMatchGameScreenState extends State<MemoryMatchGameScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _flipBackTimer?.cancel();
     super.dispose();
   }
 

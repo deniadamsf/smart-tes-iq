@@ -67,11 +67,11 @@
 			<string>UIInterfaceOrientationLandscapeRight</string>
 		</array>
 		<key>UIStatusBarHidden</key>
-		<key>CFBundleLocalizations</key>
-        <array>
-            <string>id</string>
-            <string>en</string>
-        </array>
 		<false/>
+		<key>CFBundleLocalizations</key>
+		<array>
+			<string>id</string>
+			<string>en</string>
+		</array>
 	</dict>
 </plist>

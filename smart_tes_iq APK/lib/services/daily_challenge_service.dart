@@ -152,6 +152,32 @@ class DailyChallengeService {
     }
   }
 
+  /// Papan peringkat Top 50 Player Asah Otak (`all` atau kunci per game).
+  static Future<Map<String, dynamic>> leaderboardGames([
+    String game = 'all',
+  ]) async {
+    final token = await _token();
+    try {
+      final headers = {
+        'Accept': 'application/json',
+        if (token != null) 'Authorization': 'Bearer $token',
+      };
+      final res = await http
+          .get(
+            Uri.parse('$baseUrl/leaderboard/games?game=$game'),
+            headers: headers,
+          )
+          .timeout(_timeout);
+      if (res.statusCode == 404) {
+        // Fallback jika endpoint /leaderboard/games belum diunggah ke server produksi
+        return leaderboardTopDaily();
+      }
+      return _read(res);
+    } catch (_) {
+      return _wrap(offline);
+    }
+  }
+
   /// Nama tampilan terpisah dari nama akun Google. Selama belum diisi,
   /// papan memakai nama akun Google. Server yang memvalidasi panjang,
   /// karakter, dan keunikannya.
