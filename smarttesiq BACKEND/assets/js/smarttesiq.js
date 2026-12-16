@@ -508,6 +508,7 @@
       category: 'cognitive',
       featured: true,
       scheme: 'pro',
+      image: 'assets/img/pro-iq-person.png',
       badge: { id: 'PRO · QR VERIFIED', en: 'PRO · QR VERIFIED' },
       title: {
         id: 'Tes IQ Komprehensif PRO (5 Modul)',
@@ -557,6 +558,7 @@
       category: 'arena',
       featured: true,
       scheme: 'arena',
+      image: 'assets/img/daily-arena-person.png',
       badge: { id: 'LIVE · HARIAN', en: 'LIVE · DAILY' },
       title: {
         id: 'Tantangan IQ Harian & Top IQ Leaderboard',
@@ -1051,9 +1053,9 @@
     svg.setAttribute('class', 'card-visual-svg');
     svg.setAttribute('aria-hidden', 'true');
 
-    const gold = '#ffbe00';
-    const amber = '#ff8710';
-    const faint = 'rgba(255,255,255,0.18)';
+    const gold = '#38bdf8';
+    const amber = '#2979ff';
+    const faint = 'rgba(148,197,255,0.22)';
 
     function add(tagName, attrs) {
       const n = document.createElementNS(ns, tagName);
@@ -1063,7 +1065,7 @@
     }
 
     if (scheme === 'pro') {
-      add('rect', { x: 18, y: 14, width: 170, height: 92, fill: 'rgba(255,190,0,0.06)', stroke: gold, 'stroke-width': 1.5 });
+      add('rect', { x: 18, y: 14, width: 170, height: 92, fill: 'rgba(56,189,248,0.08)', stroke: gold, 'stroke-width': 1.5 });
       add('line', { x1: 30, y1: 34, x2: 120, y2: 34, stroke: gold, 'stroke-width': 3 });
       add('line', { x1: 30, y1: 52, x2: 155, y2: 52, stroke: faint, 'stroke-width': 2 });
       add('line', { x1: 30, y1: 68, x2: 140, y2: 68, stroke: faint, 'stroke-width': 2 });
@@ -1076,7 +1078,7 @@
     } else if (scheme === 'arena') {
       [26, 78, 130, 182, 234].forEach((x, idx) => {
         const h = [42, 68, 86, 56, 74][idx];
-        add('rect', { x, y: 102 - h, width: 32, height: h, fill: idx === 2 ? gold : 'rgba(255,190,0,0.22)', stroke: amber, 'stroke-width': 1 });
+        add('rect', { x, y: 102 - h, width: 32, height: h, fill: idx === 2 ? gold : 'rgba(56,189,248,0.22)', stroke: amber, 'stroke-width': 1 });
       });
       add('line', { x1: 14, y1: 102, x2: 296, y2: 102, stroke: faint, 'stroke-width': 1.5 });
     } else if (scheme === 'wave') {
@@ -1094,7 +1096,7 @@
             y: 12 + r * 34,
             width: 52,
             height: 26,
-            fill: active ? 'rgba(255,190,0,0.24)' : 'none',
+            fill: active ? 'rgba(56,189,248,0.24)' : 'none',
             stroke: active ? gold : faint,
             'stroke-width': 1.2,
           });
@@ -1240,11 +1242,24 @@
       );
       card.style.setProperty('--pop-d', `${Math.min(idx, 5) * 60}ms`);
 
-      const visual = el('div', 'card-visual');
-      visual.appendChild(el('div', 'card-visual-bg'));
-      visual.appendChild(el('span', 'card-visual-badge', mod.badge[currentLang]));
-      visual.appendChild(createSvgSchematic(mod.scheme));
-      card.appendChild(visual);
+      if (mod.image) {
+        const visual = el('div', 'card-visual card-visual--photo');
+        const img = document.createElement('img');
+        img.className = 'card-visual-img';
+        img.src = mod.image;
+        img.alt = mod.title[currentLang];
+        img.loading = 'lazy';
+        visual.appendChild(img);
+        visual.appendChild(el('div', 'card-visual-scrim'));
+        visual.appendChild(el('span', 'card-visual-badge', mod.badge[currentLang]));
+        card.appendChild(visual);
+      } else {
+        const visual = el('div', 'card-visual');
+        visual.appendChild(el('div', 'card-visual-bg'));
+        visual.appendChild(el('span', 'card-visual-badge', mod.badge[currentLang]));
+        visual.appendChild(createSvgSchematic(mod.scheme));
+        card.appendChild(visual);
+      }
 
       const body = el('div', 'card-body');
       const topBlock = el('div');
