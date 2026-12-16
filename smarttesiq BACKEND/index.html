@@ -1,112 +1,940 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Smart Tes IQ - AI Smart Test & Logika</title>
-    <meta name="description" content="Aplikasi Smart Tes IQ & Logika dengan Analisa AI Gemini. Ketahui potensi kognitif, gaya belajar, dan minat karier Anda.">
-    
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Tes IQ & Asah Otak AI | Cellanoma Digital</title>
+  <meta name="description" content="Platform Tes IQ Kognitif, Gaya Belajar (VAK), Bakat Minat (RIASEC), MBTI, Proyeksi Wartegg, Tantangan IQ Harian, dan Analisa AI Gemini dengan Verifikasi Sertifikat QR.">
+  <meta name="theme-color" content="#060608">
 
-    <style>
-        body { font-family: 'Poppins', sans-serif; color: #333333; background-color: #F5F7FA; }
-        .bg-primary-custom { background-color: #0D47A1 !important; }
-        .text-primary-custom { color: #0D47A1 !important; }
-        .btn-orange { background-color: #ff9800; color: white; font-weight: bold; border-radius: 30px; padding: 10px 25px; }
-        .btn-orange:hover { background-color: #e68a00; color: white; }
-        .hero-section {
-            background: linear-gradient(135deg, #0D47A1 0%, #1976D2 100%);
-            color: white; padding: 100px 0 80px 0; border-bottom-left-radius: 50px; border-bottom-right-radius: 50px;
-        }
-        .card-feature { border: none; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); transition: transform 0.3s ease; }
-        .card-feature:hover { transform: translateY(-10px); }
-        .icon-circle { width: 80px; height: 80px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 36px; margin: 0 auto 20px auto; }
-        .section-title { font-weight: 800; margin-bottom: 40px; color: #0D47A1; }
-        .legal-box { background: white; padding: 40px; border-radius: 20px; box-shadow: 0 5px 20px rgba(0,0,0,0.05); margin-bottom: 30px; }
-        footer { background-color: #0a3578; color: white; padding: 30px 0; }
-    </style>
+  <link rel="icon" type="image/png" href="public/logo-smart-tes-iq.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/smarttesiq.css?v=20261216a">
 </head>
 <body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
 
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary-custom sticky-top">
-        <div class="container">
-            <a class="navbar-brand fw-bold" href="#"><i class="fa-solid fa-brain text-warning"></i> Smart Tes IQ</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-toggle="target" aria-controls="navbarNav">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav ms-auto">
-                    <li class="nav-item"><a class="nav-link" href="#home">Beranda</a></li>
-                    <li class="nav-item"><a class="nav-link" href="#features">Fitur</a></li>
-                    <li class="nav-item"><a class="nav-link" href="/verify">Verifikasi Sertifikat</a></li>
-                    <li class="nav-item"><a class="nav-link" href="privacy.html">Kebijakan Privasi</a></li>
-                    <li class="nav-item"><a class="nav-link" href="#disclaimer">Disclaimer</a></li>
-                </ul>
+  <!-- Top Scroll Progress Bar -->
+  <div id="scrollProgress" class="scroll-progress" aria-hidden="true"></div>
+
+  <!-- Custom Architectural Reticle (Desktop Fine Pointer) -->
+  <div id="cursorDot" class="cursor-dot" aria-hidden="true"></div>
+  <div id="cursorFrame" class="cursor-frame" aria-hidden="true"></div>
+
+  <!-- Right Section Index Rail (Desktop >= 1360px) -->
+  <aside class="section-rail" aria-label="Indeks Bagian">
+    <a href="#hero" data-nav-target="hero" class="is-active">00</a>
+    <a href="#flagship" data-nav-target="flagship">01</a>
+    <a href="#instruments" data-nav-target="instruments">02</a>
+    <a href="#capabilities" data-nav-target="capabilities">03</a>
+    <a href="#verification" data-nav-target="verification">04</a>
+    <a href="#disclaimer" data-nav-target="disclaimer">05</a>
+  </aside>
+
+  <!-- Fixed Architectural Header -->
+  <header id="siteHeader" class="site-header">
+    <div class="container header-inner">
+      <a href="#hero" class="brand-lockup">
+        <span class="brand-mark" aria-hidden="true">
+          <img src="public/logo-smart-tes-iq.png" alt="" width="36" height="36">
+        </span>
+        <span class="brand-copy">
+          <span class="brand-title">SMART TES IQ</span>
+          <span class="brand-sub">ASAH OTAK AI · CELLANOMA</span>
+        </span>
+      </a>
+
+      <nav class="primary-nav" aria-label="Navigasi Utama">
+        <a href="#hero" data-nav-target="hero" data-i18n="nav.overview" class="is-active">Ringkasan</a>
+        <a href="#flagship" data-nav-target="flagship" data-i18n="nav.flagship">Unggulan</a>
+        <a href="#instruments" data-nav-target="instruments" data-i18n="nav.instruments">Instrumen</a>
+        <a href="#capabilities" data-nav-target="capabilities" data-i18n="nav.architecture">Arsitektur</a>
+        <a href="#verification" data-nav-target="verification" data-i18n="nav.verify">Verifikasi</a>
+        <a href="#disclaimer" data-nav-target="disclaimer" data-i18n="nav.support">Dukungan</a>
+      </nav>
+
+      <div class="header-actions">
+        <div class="lang-switch" role="group" aria-label="Bahasa / Language">
+          <button type="button" class="lang-btn is-active" data-lang-btn="id" aria-pressed="true">ID</button>
+          <button type="button" class="lang-btn" data-lang-btn="en" aria-pressed="false">EN</button>
+        </div>
+
+        <a
+          href="https://play.google.com/store/apps/details?id=com.cellanomadigital.smart_tes_iq"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn btn-gold btn--sm header-cta"
+          data-i18n="nav.cta"
+        >Google Play</a>
+
+        <button
+          type="button"
+          id="menuToggle"
+          class="menu-toggle"
+          aria-label="Buka Menu Navigasi"
+          aria-controls="navDrawer"
+          aria-expanded="false"
+        >
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <path d="M2 4.5H16M2 9H16M2 13.5H16" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <!-- =====================================================================
+         SECTION 00 : HERO (Obsidian + Diagonal Beam + Mechanical Rollers)
+         ===================================================================== -->
+    <section id="hero" class="hero" data-theme="dark">
+      <div class="hero-media" aria-hidden="true">
+        <div class="hero-grid-bg"></div>
+        <div class="hero-beam"></div>
+        <svg class="hero-constellation" viewBox="0 0 600 600" fill="none">
+          <circle cx="340" cy="270" r="210" stroke="rgba(255,190,0,0.18)" stroke-width="1" stroke-dasharray="4 6"/>
+          <circle cx="340" cy="270" r="150" stroke="rgba(255,255,255,0.1)" stroke-width="1"/>
+          <circle cx="340" cy="270" r="88" stroke="rgba(255,135,16,0.22)" stroke-width="1"/>
+          <line x1="80" y1="270" x2="580" y2="270" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+          <line x1="340" y1="20" x2="340" y2="520" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+          <rect x="335" y="265" width="10" height="10" fill="#ffbe00"/>
+          <rect x="486" y="266" width="8" height="8" fill="#ff8710"/>
+          <rect x="336" y="116" width="8" height="8" fill="#ffffff" fill-opacity="0.65"/>
+        </svg>
+      </div>
+
+      <div class="container hero-inner">
+        <div class="hero-meta-bar">
+          <span class="hero-status">
+            <span class="hero-status-dot" aria-hidden="true"></span>
+            <span data-i18n="hero.status">TERSEDIA DI GOOGLE PLAY · ANDROID & CLOUD SYNC</span>
+          </span>
+          <span class="hero-meta-spec" data-i18n="hero.spec">SMART TES IQ · v2.3.8 · GEMINI AI</span>
+        </div>
+
+        <div class="hero-grid">
+          <div>
+            <span class="eyebrow" data-i18n="hero.eyebrow">CELLANOMA DIGITAL · SMART TES IQ & ASAH OTAK AI</span>
+            <h1 class="hero-title">
+              <span class="title-mask">
+                <span class="title-line" data-i18n="hero.title1">UKUR POTENSI</span>
+              </span>
+              <span class="title-mask">
+                <span class="title-line title-line--accent" data-i18n="hero.title2">MELAMPAUI ANGKA</span>
+              </span>
+            </h1>
+          </div>
+
+          <div class="hero-side">
+            <p class="hero-lead" data-i18n="hero.lead" data-i18n-html>
+              Platform asesmen kognitif dan latihan otak terstruktur dengan <strong>analisa AI Gemini</strong>, <strong>Tantangan IQ Harian</strong>, <strong>5 mini-game asah otak</strong>, dan <strong>sertifikat IQ PRO ber-QR verifikasi online</strong>.
+            </p>
+            <div class="hero-cta-group">
+              <a
+                href="https://play.google.com/store/apps/details?id=com.cellanomadigital.smart_tes_iq"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn btn-gold"
+                data-i18n="hero.ctaPrimary"
+              >Unduh di Play Store</a>
+              <a href="/verify" class="btn btn-ghost-light" data-i18n="hero.ctaSecondary">Verifikasi Sertifikat</a>
             </div>
+            <div class="scroll-cue" aria-hidden="true">
+              <span class="scroll-cue-track">
+                <span class="scroll-cue-bar"></span>
+              </span>
+              <span data-i18n="hero.scrollCue">Gulir untuk menjelajah</span>
+            </div>
+          </div>
         </div>
-    </nav>
+      </div>
 
-    <section id="home" class="hero-section text-center">
-        <div class="container">
-            <h1 class="display-4 fw-black mb-4">Ungkap Potensi Kecerdasanmu<br>dengan Smart AI</h1>
-            <p class="lead mb-5 opacity-75">Satu aplikasi untuk Tes IQ Kognitif, Gaya Belajar (VAK), Minat Karier (RIASEC), dan Analisa Kepribadian Wartegg secara holistik.</p>
-            <a href="#" class="btn btn-orange btn-lg shadow-sm"><i class="fab fa-google-play"></i> Segera Hadir di Play Store</a>
+      <!-- Telemetry Digit Rollers -->
+      <div class="hero-ledger">
+        <div class="container ledger-grid">
+          <div class="ledger-cell">
+            <div class="ledger-num" data-roller data-target="10" data-suffix="+">10+</div>
+            <div class="ledger-label" data-i18n="ledger.instruments">Modul Tes & Asah Otak</div>
+          </div>
+          <div class="ledger-cell">
+            <div class="ledger-num" data-roller data-target="05">05</div>
+            <div class="ledger-label" data-i18n="ledger.proModules">Sub-Tes IQ PRO Komprehensif</div>
+          </div>
+          <div class="ledger-cell">
+            <div class="ledger-num" data-roller data-target="30">30</div>
+            <div class="ledger-label" data-i18n="ledger.dailyQuestions">Soal Tantangan IQ Harian</div>
+          </div>
+          <div class="ledger-cell">
+            <div class="ledger-num" data-roller data-target="24" data-suffix="/7">24/7</div>
+            <div class="ledger-label" data-i18n="ledger.sync">Cloud Sync & Verifikasi QR</div>
+          </div>
         </div>
+      </div>
     </section>
 
-    <section id="features" class="container py-5 mt-4">
-        <h2 class="text-center section-title">Fitur Unggulan</h2>
-        <div class="row g-4 text-center">
-            <div class="col-md-4">
-                <div class="card card-feature h-100 p-4">
-                    <div class="icon-circle bg-primary text-white"><i class="fa-solid fa-chart-bar"></i></div>
-                    <h4 class="fw-bold">Tes Kognitif Lengkap</h4>
-                    <p class="text-muted">Uji kemampuan Analogi Verbal, Deret Angka, Penalaran Logis, hingga Spasial dengan sistem skoring akurat.</p>
+    <!-- =====================================================================
+         SECTION 01 : FLAGSHIP RELEASES (Dark + Pointer Spotlight)
+         ===================================================================== -->
+    <section id="flagship" class="section-dark" data-theme="dark">
+      <div class="container">
+        <header class="section-head">
+          <div>
+            <span class="eyebrow pop-text" data-i18n="flagship.eyebrow">01 · RILIS UNGGULAN</span>
+            <h2 class="section-heading pop-text pop-d1">
+              <span data-i18n="flagship.titleStart">ARSITEKTUR ASESMEN</span>
+              <span class="accent-gold" data-i18n="flagship.titleAccent">PRESISI & TERVERIFIKASI</span>
+            </h2>
+          </div>
+          <p class="section-subcopy pop-text pop-d2" data-i18n="flagship.subcopy">
+            Dua fitur inti terbaru menyatukan evaluasi psikometri 5 modul dengan kredensial digital anti-pemalsuan serta arena latihan harian kompetitif.
+          </p>
+        </header>
+
+        <div class="flagship-stack">
+          <!-- Flagship Row 1 -->
+          <article class="flagship-row pop-obj">
+            <div class="flagship-stage">
+              <span class="stage-badge" data-i18n="flagship.one.badge">PRO 01 · QR VERIFIED</span>
+              <div class="flagship-stage-inner">
+                <div class="stage-canvas">
+                  <div class="stage-grid-overlay"></div>
+                  <div class="cert-preview">
+                    <div class="cert-preview-head">
+                      <span class="mono" style="font-size:0.62rem;letter-spacing:0.12em;color:rgba(255,255,255,0.72);">SMART TES IQ · CREDENTIAL</span>
+                      <span class="cert-code-pill">STIQ-261216-PRO</span>
+                    </div>
+                    <div class="cert-preview-body">
+                      <div class="cert-score-box">
+                        <div class="cert-score-label">IQ SCORE</div>
+                        <div class="cert-score-val">132</div>
+                      </div>
+                      <div class="cert-bars">
+                        <div class="cert-bar-row"><span>VERBAL</span><div class="cert-bar-track"><div class="cert-bar-fill" style="width:92%"></div></div></div>
+                        <div class="cert-bar-row"><span>NUMERIK</span><div class="cert-bar-track"><div class="cert-bar-fill" style="width:88%"></div></div></div>
+                        <div class="cert-bar-row"><span>LOGIKA</span><div class="cert-bar-track"><div class="cert-bar-fill" style="width:95%"></div></div></div>
+                        <div class="cert-bar-row"><span>SPASIAL</span><div class="cert-bar-track"><div class="cert-bar-fill" style="width:84%"></div></div></div>
+                      </div>
+                      <div class="cert-qr-box" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="100%" height="100%" fill="#101012">
+                          <rect x="1" y="1" width="7" height="7"/><rect x="3" y="3" width="3" height="3" fill="#fff"/>
+                          <rect x="16" y="1" width="7" height="7"/><rect x="18" y="3" width="3" height="3" fill="#fff"/>
+                          <rect x="1" y="16" width="7" height="7"/><rect x="3" y="18" width="3" height="3" fill="#fff"/>
+                          <rect x="10" y="3" width="4" height="2"/><rect x="10" y="8" width="3" height="5"/>
+                          <rect x="15" y="11" width="6" height="3"/><rect x="11" y="16" width="4" height="6"/>
+                          <rect x="17" y="17" width="5" height="5"/>
+                        </svg>
+                      </div>
+                    </div>
+                  </div>
                 </div>
+              </div>
             </div>
-            <div class="col-md-4">
-                <div class="card card-feature h-100 p-4">
-                    <div class="icon-circle bg-warning text-white"><i class="fa-solid fa-robot"></i></div>
-                    <h4 class="fw-bold">Analisa Holistik AI</h4>
-                    <p class="text-muted">Teknologi Gemini AI merangkum hasil IQ, VAK, dan RIASEC Anda menjadi satu kesimpulan karier dan metode belajar yang sangat personal.</p>
+
+            <div class="flagship-body">
+              <div>
+                <div class="flagship-kicker">
+                  <span class="flagship-kicker-type" data-i18n="flagship.one.kickerType">SERTIFIKAT IQ PRO</span>
+                  <span class="flagship-kicker-ver" data-i18n="flagship.one.kickerVer">5 MODUL · PDF & PNG</span>
                 </div>
-            </div>
-            <div class="col-md-4">
-                <div class="card card-feature h-100 p-4">
-                    <div class="icon-circle bg-success text-white"><i class="fa-solid fa-cloud-arrow-up"></i></div>
-                    <h4 class="fw-bold">Cloud Sync Otomatis</h4>
-                    <p class="text-muted">Login dengan Google dan simpan seluruh rekam jejak, sertifikat, dan obrolan AI Anda secara aman di awan.</p>
+                <h3 class="flagship-title" data-i18n="flagship.one.title">Tes IQ Komprehensif PRO & Portal Verifikasi QR</h3>
+                <p class="flagship-desc" data-i18n="flagship.one.desc">
+                  Menguji 5 dimensi kognitif (Analogi Verbal, Deret Angka, Penalaran Logis, Spasial Gambar, dan Klasifikasi Gambar) secara berurutan, lalu menerbitkan sertifikat PDF/PNG dengan QR Code yang terhubung langsung ke basis data server.
+                </p>
+              </div>
+
+              <div class="spec-matrix">
+                <div class="spec-cell">
+                  <div class="spec-key" data-i18n="flagship.one.k1">Instrumen</div>
+                  <div class="spec-val" data-i18n="flagship.one.v1">5 Modul Kognitif PRO</div>
                 </div>
+                <div class="spec-cell">
+                  <div class="spec-key" data-i18n="flagship.one.k2">Analisa AI</div>
+                  <div class="spec-val" data-i18n="flagship.one.v2">Gemini AI Mendalam</div>
+                </div>
+                <div class="spec-cell">
+                  <div class="spec-key" data-i18n="flagship.one.k3">Format Output</div>
+                  <div class="spec-val" data-i18n="flagship.one.v3">Sertifikat PDF & PNG</div>
+                </div>
+                <div class="spec-cell">
+                  <div class="spec-key" data-i18n="flagship.one.k4">Validasi</div>
+                  <div class="spec-val" data-i18n="flagship.one.v4">Portal /verify/{kode}</div>
+                </div>
+              </div>
+
+              <div class="tag-row">
+                <span class="tag-chip">FLUTTER</span>
+                <span class="tag-chip">PDF & PNG</span>
+                <span class="tag-chip">QR CODE</span>
+                <span class="tag-chip">LARAVEL SANCTUM</span>
+                <span class="tag-chip">GEMINI AI</span>
+              </div>
+
+              <div class="flagship-actions">
+                <a href="/verify" class="btn btn-gold" data-i18n="flagship.one.btnPrimary">Cek Portal Verifikasi</a>
+                <button type="button" class="btn btn-ghost-light" data-module-id="iq-pro" data-i18n="flagship.one.btnSecondary">Inspeksi Spesifikasi</button>
+              </div>
             </div>
+          </article>
+
+          <!-- Flagship Row 2 -->
+          <article class="flagship-row flagship-row--reverse pop-obj pop-d1">
+            <div class="flagship-stage">
+              <span class="stage-badge" data-i18n="flagship.two.badge">LIVE 02 · ARENA HARIAN</span>
+              <div class="flagship-stage-inner">
+                <div class="stage-canvas">
+                  <div class="stage-grid-overlay"></div>
+                  <div class="arena-preview">
+                    <div class="arena-panel">
+                      <div class="arena-panel-head">DAILY CHALLENGE</div>
+                      <div class="arena-row"><span>MIXED ITEMS</span><strong>30 SOAL</strong></div>
+                      <div class="arena-row"><span>TIER SYSTEM</span><strong>TIERED PTS</strong></div>
+                      <div class="arena-row"><span>AI SUMMARY</span><strong>300 WORDS</strong></div>
+                      <div class="arena-row"><span>LEADERBOARD</span><strong>TOP IQ</strong></div>
+                    </div>
+                    <div class="arena-panel">
+                      <div class="arena-panel-head">5 BRAIN GAMES</div>
+                      <div class="arena-row"><span>SUDOKU 9x9</span><strong>HARD +30</strong></div>
+                      <div class="arena-row"><span>MATH RUSH</span><strong>SPEED</strong></div>
+                      <div class="arena-row"><span>STROOP</span><strong>FOCUS</strong></div>
+                      <div class="arena-row"><span>ANAGRAM / MEM</span><strong>TOP 50</strong></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="flagship-body">
+              <div>
+                <div class="flagship-kicker">
+                  <span class="flagship-kicker-type" data-i18n="flagship.two.kickerType">TANTANGAN HARIAN & ASAH OTAK</span>
+                  <span class="flagship-kicker-ver" data-i18n="flagship.two.kickerVer">30 SOAL · TOP 50 LEADERBOARD</span>
+                </div>
+                <h3 class="flagship-title" data-i18n="flagship.two.title">Tantangan IQ Harian & 5 Gim Latihan Kognitif</h3>
+                <p class="flagship-desc" data-i18n="flagship.two.desc">
+                  Satu set 30 soal campuran baru setiap hari dengan peringkat kecepatan dan ketepatan global, dilengkapi 5 gim latihan otak (Sudoku 9x9, Math Rush, Stroop, Anagram, Memory Match) yang mencatat rekor tertinggi.
+                </p>
+              </div>
+
+              <div class="spec-matrix">
+                <div class="spec-cell">
+                  <div class="spec-key" data-i18n="flagship.two.k1">Tantangan</div>
+                  <div class="spec-val" data-i18n="flagship.two.v1">30 Soal Campuran / Hari</div>
+                </div>
+                <div class="spec-cell">
+                  <div class="spec-key" data-i18n="flagship.two.k2">Mini-Game</div>
+                  <div class="spec-val" data-i18n="flagship.two.v2">5 Gim Asah Otak</div>
+                </div>
+                <div class="spec-cell">
+                  <div class="spec-key" data-i18n="flagship.two.k3">Peringkat</div>
+                  <div class="spec-val" data-i18n="flagship.two.v3">Top IQ & Top 50 Global</div>
+                </div>
+                <div class="spec-cell">
+                  <div class="spec-key" data-i18n="flagship.two.k4">Evaluasi</div>
+                  <div class="spec-val" data-i18n="flagship.two.v4">Ringkasan AI 300 Kata</div>
+                </div>
+              </div>
+
+              <div class="tag-row">
+                <span class="tag-chip">SUDOKU 9X9</span>
+                <span class="tag-chip">MATH RUSH</span>
+                <span class="tag-chip">STROOP TEST</span>
+                <span class="tag-chip">ANAGRAM</span>
+                <span class="tag-chip">MEMORY MATCH</span>
+              </div>
+
+              <div class="flagship-actions">
+                <a
+                  href="https://play.google.com/store/apps/details?id=com.cellanomadigital.smart_tes_iq"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn btn-gold"
+                  data-i18n="flagship.two.btnPrimary"
+                >Mainkan di Android</a>
+                <button type="button" class="btn btn-ghost-light" data-module-id="daily-arena" data-i18n="flagship.two.btnSecondary">Inspeksi Arena</button>
+              </div>
+            </div>
+          </article>
         </div>
+      </div>
     </section>
 
-    <section id="disclaimer" class="container pb-5">
-        <h2 class="text-center section-title text-danger">Peringatan (Disclaimer)</h2>
-        <div class="legal-box border-top border-danger border-4">
-            <p>Dengan menggunakan aplikasi <strong>AI Smart Test: Tes IQ & Logika</strong>, Anda setuju dan memahami bahwa:</p>
-            <ol>
-                <li class="mb-2"><strong>Bukan Diagnosa Medis/Psikologis Resmi:</strong> Aplikasi ini dirancang untuk tujuan edukasi, pengembangan diri, dan hiburan. Skor IQ, hasil VAK, hasil RIASEC, dan Analisa Wartegg yang dihasilkan oleh aplikasi ini <strong>TIDAK BISA</strong> digunakan sebagai pengganti evaluasi klinis, diagnosis medis, atau tes psikometri resmi dari psikolog yang bersertifikat.</li>
-                <li class="mb-2"><strong>Sifat AI Generatif:</strong> Fitur "Smart AI" menggunakan teknologi model bahasa besar (LLM). AI dapat menghasilkan informasi yang mungkin tidak 100% akurat, di luar konteks, atau berupa opini simulasi. Anda diimbau untuk selalu menggunakan kebijaksanaan pribadi dalam menafsirkan saran dari AI.</li>
-                <li class="mb-2"><strong>Batasan Tanggung Jawab:</strong> Pihak pengembang (Developer) tidak bertanggung jawab atas kerugian material, emosional, keputusan karier, atau keputusan akademis apa pun yang diambil oleh pengguna berdasarkan hasil tes atau percakapan di dalam aplikasi ini.</li>
-            </ol>
+    <!-- =====================================================================
+         KINETIC RIBBON BAND + POLARITY WEDGE TO ALABASTER
+         ===================================================================== -->
+    <section id="kineticBand" class="kinetic-band" data-theme="dark">
+      <div class="container kinetic-head">
+        <span class="eyebrow" data-i18n="kinetic.eyebrow">SPEKTRUM MODUL & TEKNOLOGI</span>
+        <button type="button" class="motion-btn" data-motion-toggle>Pause Motion</button>
+      </div>
+
+      <div class="ribbon-stack" aria-hidden="true">
+        <div class="ribbon-viewport">
+          <div class="ribbon-drift ribbon-drift--left">
+            <div class="ribbon-track ribbon-track--forward">
+              <div class="ribbon-item"><span>TES IQ PRO</span><span class="ribbon-slash">/</span><span>GEMINI AI</span><span class="ribbon-slash">/</span><span>TANTANGAN HARIAN</span><span class="ribbon-slash">/</span><span>SUDOKU 9X9</span><span class="ribbon-slash">/</span></div>
+              <div class="ribbon-item"><span>TES IQ PRO</span><span class="ribbon-slash">/</span><span>GEMINI AI</span><span class="ribbon-slash">/</span><span>TANTANGAN HARIAN</span><span class="ribbon-slash">/</span><span>SUDOKU 9X9</span><span class="ribbon-slash">/</span></div>
+            </div>
+          </div>
         </div>
+
+        <div class="ribbon-viewport ribbon-viewport--outline">
+          <div class="ribbon-drift ribbon-drift--right">
+            <div class="ribbon-track ribbon-track--reverse">
+              <div class="ribbon-item"><span>VAK & RIASEC</span><span class="ribbon-slash">/</span><span>MBTI 16 TIPE</span><span class="ribbon-slash">/</span><span>WARTEGG</span><span class="ribbon-slash">/</span><span>SERTIFIKAT QR</span><span class="ribbon-slash">/</span></div>
+              <div class="ribbon-item"><span>VAK & RIASEC</span><span class="ribbon-slash">/</span><span>MBTI 16 TIPE</span><span class="ribbon-slash">/</span><span>WARTEGG</span><span class="ribbon-slash">/</span><span>SERTIFIKAT QR</span><span class="ribbon-slash">/</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="container kinetic-foot">
+        <p class="kinetic-summary" data-i18n="kinetic.summary" data-i18n-html>
+          Menyatukan <strong>Flutter & SQLite</strong> di perangkat pengguna, <strong>Laravel Sanctum & MySQL</strong> untuk sinkronisasi cloud, serta <strong>Google Gemini API</strong> untuk rangkuman kognitif dan karakter yang personal.
+        </p>
+        <a href="/verify" class="btn btn-ghost-light" data-i18n="kinetic.cta">Buka Portal Verifikasi</a>
+      </div>
     </section>
 
-    <footer class="text-center text-md-start">
-        <div class="container d-flex flex-column flex-md-row justify-content-between align-items-center">
-            <div class="mb-3 mb-md-0">
-                <h5 class="fw-bold mb-1"><i class="fa-solid fa-brain text-warning"></i> Smart Tes IQ</h5>
-                <small class="opacity-75">&copy; 2026 Cellanoma Digital. Hak Cipta Dilindungi.</small>
+    <svg class="polarity-wedge" viewBox="0 0 1440 64" preserveAspectRatio="none" aria-hidden="true">
+      <polygon fill="#f5f3ed" points="0,64 1440,0 1440,64"/>
+    </svg>
+
+    <!-- =====================================================================
+         SECTION 02 : INSTRUMENTS ARCHIVE (Alabaster + Blueprint Grid)
+         ===================================================================== -->
+    <section id="instruments" class="section-light" data-theme="light">
+      <div class="container">
+        <header class="section-head">
+          <div>
+            <span class="eyebrow eyebrow--light pop-text" data-i18n="inst.eyebrow">02 · ARSIP INSTRUMEN</span>
+            <h2 class="section-heading pop-text pop-d1">
+              <span data-i18n="inst.titleStart">KATALOG TES &</span>
+              <span class="accent-amber" data-i18n="inst.titleAccent">MODUL ASAH OTAK</span>
+            </h2>
+          </div>
+          <p class="section-subcopy pop-text pop-d2" data-i18n="inst.subcopy">
+            Jelajahi 10 instrumen inti mulai dari tes kognitif gratis, tes karakter & kepribadian, hingga paket PRO dan arena permainan otak.
+          </p>
+        </header>
+
+        <!-- Horizontal Showcase Roller -->
+        <div class="roller-shell pop-obj">
+          <div class="roller-bar">
+            <span class="eyebrow eyebrow--light" data-i18n="inst.rollerLabel">SOROTAN MODUL UTAMA · GESER ATAU SERET</span>
+            <div class="roller-controls">
+              <button type="button" id="rollerPrev" class="roller-btn" data-i18n="inst.prev">PREV</button>
+              <button type="button" id="rollerNext" class="roller-btn" data-i18n="inst.next">NEXT</button>
             </div>
+          </div>
+          <div id="rollerTrack" class="roller-viewport" tabindex="0" aria-label="Galeri Modul Smart Tes IQ"></div>
+        </div>
+
+        <!-- Category Filter Bar -->
+        <div class="filter-bar">
+          <div id="filterTabs" class="filter-tabs" role="tablist" aria-label="Filter Kategori Modul">
+            <button type="button" class="filter-tab is-active" data-filter="all" role="tab" aria-selected="true" data-i18n="inst.filterAll">Semua (10)</button>
+            <button type="button" class="filter-tab" data-filter="cognitive" role="tab" aria-selected="false" data-i18n="inst.filterCog">Kognitif & IQ (4)</button>
+            <button type="button" class="filter-tab" data-filter="personality" role="tab" aria-selected="false" data-i18n="inst.filterPers">Kepribadian & Karier (4)</button>
+            <button type="button" class="filter-tab" data-filter="arena" role="tab" aria-selected="false" data-i18n="inst.filterArena">Asah Otak & AI (2)</button>
+          </div>
+          <div id="filterCount" class="filter-count">MENAMPILKAN 10 / 10 MODUL</div>
+        </div>
+
+        <!-- 6-Column Adaptive Card Grid -->
+        <div id="instrumentGrid" class="instrument-grid" data-layout="all"></div>
+
+        <!-- Matrix Ledger Table -->
+        <div class="ledger-block pop-obj pop-d1">
+          <div class="ledger-bar">
+            <span class="ledger-bar-title" data-i18n="ops.title">TABEL MATRIKS INSTRUMEN & CAKUPAN PLATFORM</span>
+            <a href="/verify" class="ledger-bar-link" data-i18n="ops.link">VERIFIKASI SERTIFIKAT PRO</a>
+          </div>
+          <div class="ops-table-wrap">
+            <table class="ops-table">
+              <thead>
+                <tr>
+                  <th scope="col" data-i18n="ops.th1">ID</th>
+                  <th scope="col" data-i18n="ops.th2">INSTRUMEN / MODUL</th>
+                  <th scope="col" data-i18n="ops.th3">CAKUPAN & MEKANISME</th>
+                  <th scope="col" data-i18n="ops.th4">TARGET SISTEM</th>
+                  <th scope="col" data-i18n="ops.th5">AKSES</th>
+                </tr>
+              </thead>
+              <tbody id="opsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 03 : SYSTEM ARCHITECTURE & ACCESS TIERS (Pure White Surface)
+         ===================================================================== -->
+    <section id="capabilities" class="section-light section-light--white" data-theme="light">
+      <div class="container">
+        <header class="section-head">
+          <div>
+            <span class="eyebrow eyebrow--light pop-text" data-i18n="cap.eyebrow">03 · ARSITEKTUR SISTEM</span>
+            <h2 class="section-heading pop-text pop-d1">
+              <span data-i18n="cap.titleStart">ENAM PILAR</span>
+              <span class="accent-amber" data-i18n="cap.titleAccent">TEKNOLOGI SMART TES IQ</span>
+            </h2>
+          </div>
+          <p class="section-subcopy pop-text pop-d2" data-i18n="cap.subcopy">
+            Dibangun agar responsif secara lokal di perangkat, aman saat sinkronisasi lintas perangkat, dan terukur dari sisi skor maupun analisa AI.
+          </p>
+        </header>
+
+        <div class="capabilities-grid pop-obj">
+          <article class="cap-cell">
             <div>
-                <a href="mailto:cellanomadigital@gmail.com" class="text-white text-decoration-none me-3"><i class="fa-solid fa-envelope"></i> Hubungi Dukungan</a>
+              <div class="cap-head">
+                <span class="cap-num" data-i18n="cap.c1.num">01</span>
+                <span class="cap-cat" data-i18n="cap.c1.cat">ASESMEN KOGNITIF</span>
+              </div>
+              <h3 class="cap-title" data-i18n="cap.c1.title">Tes Reguler & PRO Terstruktur</h3>
+              <p class="cap-desc" data-i18n="cap.c1.desc">Mengukur penalaran verbal, numerik, logika deduktif, rotasi spasial, dan klasifikasi pola visual dengan penghitungan skor otomatis.</p>
             </div>
-        </div>
-    </footer>
+            <ul class="cap-list">
+              <li data-i18n="cap.c1.l1">5 Instrumen Kognitif Reguler Gratis</li>
+              <li data-i18n="cap.c1.l2">5 Modul Beruntun Paket IQ PRO</li>
+              <li data-i18n="cap.c1.l3">Grafik Progres Skor Historis</li>
+            </ul>
+          </article>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+          <article class="cap-cell">
+            <div>
+              <div class="cap-head">
+                <span class="cap-num" data-i18n="cap.c2.num">02</span>
+                <span class="cap-cat" data-i18n="cap.c2.cat">KARAKTER & MINAT</span>
+              </div>
+              <h3 class="cap-title" data-i18n="cap.c2.title">Profil Kepribadian Multidimensi</h3>
+              <p class="cap-desc" data-i18n="cap.c2.desc">Menggali gaya belajar VAK, minat karier RIASEC, tipe MBTI, proyeksi gambar Wartegg, hingga kecerdasan emosional EQ dan spiritual SQ.</p>
+            </div>
+            <ul class="cap-list">
+              <li data-i18n="cap.c2.l1">VAK 30 Soal · RIASEC 50 Soal · MBTI 40 Soal</li>
+              <li data-i18n="cap.c2.l2">Kanvas Gambar Digital Wartegg 8 Kotak</li>
+              <li data-i18n="cap.c2.l3">Asesmen EQ & SQ Berbasis Analisa AI</li>
+            </ul>
+          </article>
+
+          <article class="cap-cell">
+            <div>
+              <div class="cap-head">
+                <span class="cap-num" data-i18n="cap.c3.num">03</span>
+                <span class="cap-cat" data-i18n="cap.c3.cat">GEMINI AI</span>
+              </div>
+              <h3 class="cap-title" data-i18n="cap.c3.title">Analisa Holistik & Konsultan Chat AI</h3>
+              <p class="cap-desc" data-i18n="cap.c3.desc">Hasil tes digabungkan menjadi konteks personal bagi konsultan AI untuk memberi rekomendasi belajar, kekuatan kognitif, dan arah karier.</p>
+            </div>
+            <ul class="cap-list">
+              <li data-i18n="cap.c3.l1">Rangkuman Holistik Lintas Skor Tes</li>
+              <li data-i18n="cap.c3.l2">Mekanisme Retry Jika Koneksi Terputus</li>
+              <li data-i18n="cap.c3.l3">Riwayat Obrolan Tersinkronisasi</li>
+            </ul>
+          </article>
+
+          <article class="cap-cell">
+            <div>
+              <div class="cap-head">
+                <span class="cap-num" data-i18n="cap.c4.num">04</span>
+                <span class="cap-cat" data-i18n="cap.c4.cat">SERTIFIKASI QR</span>
+              </div>
+              <h3 class="cap-title" data-i18n="cap.c4.title">Kredensial PDF/PNG & Portal Publik</h3>
+              <p class="cap-desc" data-i18n="cap.c4.desc">Setiap sesi IQ PRO yang selesai menerbitkan kode unik terenkripsi beserta QR Code untuk dicek keasliannya secara terbuka di web.</p>
+            </div>
+            <ul class="cap-list">
+              <li data-i18n="cap.c4.l1">Format Ekspor PDF & PNG Siap Bagikan</li>
+              <li data-i18n="cap.c4.l2">Tanda Tangan Digital Peserta</li>
+              <li data-i18n="cap.c4.l3">Validasi Langsung di /verify/{kode}</li>
+            </ul>
+          </article>
+
+          <article class="cap-cell">
+            <div>
+              <div class="cap-head">
+                <span class="cap-num" data-i18n="cap.c5.num">05</span>
+                <span class="cap-cat" data-i18n="cap.c5.cat">CLOUD & KEAMANAN</span>
+              </div>
+              <h3 class="cap-title" data-i18n="cap.c5.title">Google Sign-In & Sinkronisasi Monoton</h3>
+              <p class="cap-desc" data-i18n="cap.c5.desc">Rekam jejak tes, skor gim, chat AI, dan saldo kredit disimpan aman via Laravel Sanctum dengan sistem saldo anti-duplikasi.</p>
+            </div>
+            <ul class="cap-list">
+              <li data-i18n="cap.c5.l1">Otentikasi Google & Firebase Auth</li>
+              <li data-i18n="cap.c5.l2">Pemulihan Transaksi Tertunda Google Play</li>
+              <li data-i18n="cap.c5.l3">Kendali Penuh Hapus Chat & Hapus Akun</li>
+            </ul>
+          </article>
+
+          <article class="cap-cell">
+            <div>
+              <div class="cap-head">
+                <span class="cap-num" data-i18n="cap.c6.num">06</span>
+                <span class="cap-cat" data-i18n="cap.c6.cat">ARENA HARIAN</span>
+              </div>
+              <h3 class="cap-title" data-i18n="cap.c6.title">Kompetisi Harian & 5 Gim Latihan</h3>
+              <p class="cap-desc" data-i18n="cap.c6.desc">Menjaga ketajaman logika harian lewat tantangan terukur 30 soal dan papan peringkat Top IQ serta Top 50 Asah Otak.</p>
+            </div>
+            <ul class="cap-list">
+              <li data-i18n="cap.c6.l1">Sudoku 9x9, Math Rush, Stroop, Anagram, Memory</li>
+              <li data-i18n="cap.c6.l2">Leaderboard Harian, Reguler, PRO & Gim</li>
+              <li data-i18n="cap.c6.l3">Antarmuka Dua Bahasa (Indonesia & English)</li>
+            </ul>
+          </article>
+        </div>
+
+        <!-- Access Tiers -->
+        <div class="tiers-grid">
+          <article class="tier-card pop-obj">
+            <div>
+              <span class="tier-eyebrow" data-i18n="tier.one.eyebrow">TINGKAT 01 · GRATIS</span>
+              <h3 class="tier-name" data-i18n="tier.one.name">Tes Reguler & Asah Otak</h3>
+              <div class="tier-price mono" data-i18n="tier.one.price">Rp 0 / Gratis</div>
+              <p class="tier-desc" data-i18n="tier.one.desc">Akses langsung ke 8 instrumen reguler, Tantangan IQ Harian, seluruh 5 gim Asah Otak, dan papan peringkat global.</p>
+              <ul class="tier-points">
+                <li data-i18n="tier.one.p1">5 Tes Kognitif Dasar + VAK + RIASEC + MBTI</li>
+                <li data-i18n="tier.one.p2">Tantangan IQ Harian & Leaderboard</li>
+                <li data-i18n="tier.one.p3">5 Mini-Game Asah Otak Tanpa Batas</li>
+              </ul>
+            </div>
+            <a
+              href="https://play.google.com/store/apps/details?id=com.cellanomadigital.smart_tes_iq"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-ghost-dark tier-cta"
+              data-i18n="tier.one.cta"
+            >Unduh Gratis di Play Store</a>
+          </article>
+
+          <article class="tier-card tier-card--highlight pop-obj pop-d1">
+            <div>
+              <span class="tier-eyebrow" data-i18n="tier.two.eyebrow">TINGKAT 02 · PAKET IQ PRO</span>
+              <h3 class="tier-name" data-i18n="tier.two.name">10x Kuota Tes IQ PRO</h3>
+              <div class="tier-price mono" data-i18n="tier.two.price">Rp 10.000</div>
+              <p class="tier-desc" data-i18n="tier.two.desc">Paket kuota premium via Google Play Billing untuk membuka evaluasi psikometri 5 modul berstandar tinggi dan sertifikat QR.</p>
+              <ul class="tier-points">
+                <li data-i18n="tier.two.p1">10 Sesi Penuh Tes IQ Komprehensif PRO</li>
+                <li data-i18n="tier.two.p2">Sertifikat PDF/PNG dengan QR Verifikasi</li>
+                <li data-i18n="tier.two.p3">Analisa Kognitif Gemini AI Mendalam</li>
+              </ul>
+            </div>
+            <a
+              href="https://play.google.com/store/apps/details?id=com.cellanomadigital.smart_tes_iq"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-gold tier-cta"
+              data-i18n="tier.two.cta"
+            >Beli Paket di Aplikasi</a>
+          </article>
+
+          <article class="tier-card pop-obj pop-d2">
+            <div>
+              <span class="tier-eyebrow" data-i18n="tier.three.eyebrow">TINGKAT 03 · KREDIT KHUSUS</span>
+              <h3 class="tier-name" data-i18n="tier.three.name">Kredit Wartegg & EQ/SQ</h3>
+              <div class="tier-price mono" data-i18n="tier.three.price">Mulai Rp 3.000</div>
+              <p class="tier-desc" data-i18n="tier.three.desc">Paket kredit terpisah untuk kebutuhan asesmen proyeksi gambar Wartegg dan analisa kecerdasan emosional serta spiritual.</p>
+              <ul class="tier-points">
+                <li data-i18n="tier.three.p1">5x Kredit EQ / SQ Analisa AI (Rp 3.000*)</li>
+                <li data-i18n="tier.three.p2">5x Kredit Tes Proyeksi Wartegg (Rp 7.000*)</li>
+                <li data-i18n="tier.three.p3">*Harga Play Store belum termasuk PPN</li>
+              </ul>
+            </div>
+            <a href="/verify" class="btn btn-dark tier-cta" data-i18n="tier.three.cta">Cek Sertifikat Anda</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 04 : VERIFICATION PORTAL ARCHITECTURE (Dark + Watermark)
+         ===================================================================== -->
+    <section id="verification" class="section-dark section-verify" data-theme="dark">
+      <div class="watermark-bg" aria-hidden="true">VERIFIED</div>
+
+      <div class="container">
+        <header class="section-head">
+          <div>
+            <span class="eyebrow pop-text" data-i18n="ver.eyebrow">04 · SISTEM KREDENSIAL DIGITAL</span>
+            <h2 class="section-heading pop-text pop-d1">
+              <span data-i18n="ver.titleStart">ALUR VERIFIKASI</span>
+              <span class="accent-gold" data-i18n="ver.titleAccent">SERTIFIKAT IQ PRO</span>
+            </h2>
+          </div>
+          <p class="section-subcopy pop-text pop-d2" data-i18n="ver.subcopy">
+            Setiap sertifikat yang diterbitkan oleh modul IQ PRO tercatat di server agar keaslian skor dan rincian 5 sub-tes dapat diverifikasi kapan saja.
+          </p>
+        </header>
+
+        <div class="verify-grid">
+          <div class="timeline-list pop-obj">
+            <div class="timeline-row">
+              <div class="timeline-step" data-i18n="ver.s1.step">TAHAP 01 · TES PRO</div>
+              <div>
+                <h3 class="timeline-title" data-i18n="ver.s1.title">Penyelesaian 5 Modul Kognitif</h3>
+                <p class="timeline-copy" data-i18n="ver.s1.copy">Peserta menyelesaikan Analogi Verbal, Deret Angka, Penalaran Logis, Spasial Gambar, dan Klasifikasi Gambar dalam satu sesi terkontrol.</p>
+              </div>
+            </div>
+            <div class="timeline-row">
+              <div class="timeline-step" data-i18n="ver.s2.step">TAHAP 02 · PENDAFTARAN</div>
+              <div>
+                <h3 class="timeline-title" data-i18n="ver.s2.title">Penerbitan Kode Unik Server</h3>
+                <p class="timeline-copy" data-i18n="ver.s2.copy">Aplikasi mendaftarkan hasil skor, kategori IQ, tanggal tes, dan akurasi per modul ke endpoint /api/certificates/issue untuk memperoleh kode STIQ.</p>
+              </div>
+            </div>
+            <div class="timeline-row">
+              <div class="timeline-step" data-i18n="ver.s3.step">TAHAP 03 · EKSPOR</div>
+              <div>
+                <h3 class="timeline-title" data-i18n="ver.s3.title">Render Sertifikat PDF / PNG Ber-QR</h3>
+                <p class="timeline-copy" data-i18n="ver.s3.copy">Dokumen sertifikat resmi dibuat lengkap dengan tanda tangan peserta dan QR Code yang mengarah langsung ke URL verifikasi publik.</p>
+              </div>
+            </div>
+            <div class="timeline-row">
+              <div class="timeline-step" data-i18n="ver.s4.step">TAHAP 04 · VALIDASI</div>
+              <div>
+                <h3 class="timeline-title" data-i18n="ver.s4.title">Pemeriksaan Instan di Portal Web</h3>
+                <p class="timeline-copy" data-i18n="ver.s4.copy">Siapa pun dapat memindai QR Code atau memasukkan kode STIQ di halaman /verify untuk mencocokkan nama, skor, dan rincian sub-tes.</p>
+              </div>
+            </div>
+          </div>
+
+          <aside class="verify-card pop-obj pop-d1">
+            <span class="eyebrow" data-i18n="ver.cardEyebrow">PEMERIKSAAN LANGSUNG</span>
+            <h3 class="verify-card-title" data-i18n="ver.cardTitle">Verifikasi Kode Sertifikat</h3>
+            <p class="verify-card-desc" data-i18n="ver.cardDesc">
+              Masukkan nomor sertifikat (contoh format: STIQ-261214-8K4MP) untuk membuka arsip resmi pada basis data Smart Tes IQ.
+            </p>
+
+            <form id="quickVerifyForm" class="verify-form" action="/verify" method="GET">
+              <div>
+                <label class="form-label-dark" for="quick-cert-code" data-i18n="ver.inputLabel">Nomor / Kode Sertifikat</label>
+                <input
+                  id="quick-cert-code"
+                  name="code"
+                  type="text"
+                  class="form-input-dark"
+                  required
+                  maxlength="32"
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="characters"
+                  spellcheck="false"
+                  placeholder="STIQ-XXXXXX-XXXXX"
+                  data-i18n-placeholder="ver.inputPlaceholder"
+                >
+              </div>
+              <button type="submit" class="btn btn-gold" data-i18n="ver.submit">Periksa Sertifikat Sekarang</button>
+            </form>
+
+            <div class="verify-meta-foot">
+              <div>
+                <span data-i18n="ver.m1k">Endpoint Verifikasi</span>
+                <strong data-i18n="ver.m1v">/verify/{code}</strong>
+              </div>
+              <div>
+                <span data-i18n="ver.m2k">Status Layanan</span>
+                <strong data-i18n="ver.m2v">Aktif 24/7 Online</strong>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 05 : DISCLAIMER & SUPPORT (Alabaster + Blueprint Grid)
+         ===================================================================== -->
+    <section id="disclaimer" class="section-light" data-theme="light">
+      <div class="container">
+        <header class="section-head">
+          <div>
+            <span class="eyebrow eyebrow--light pop-text" data-i18n="disc.eyebrow">05 · PERNYATAAN & DUKUNGAN</span>
+            <h2 class="section-heading pop-text pop-d1">
+              <span data-i18n="disc.titleStart">BATASAN LAYANAN &</span>
+              <span class="accent-amber" data-i18n="disc.titleAccent">PUSAT PRIVASI DATA</span>
+            </h2>
+          </div>
+          <p class="section-subcopy pop-text pop-d2" data-i18n="disc.subcopy">
+            Transparansi penggunaan aplikasi Smart Tes IQ, batasan klinis hasil analisa AI generatif, serta jalur resmi dukungan pengguna dan privasi.
+          </p>
+        </header>
+
+        <div class="contact-grid">
+          <ol class="legal-list pop-obj">
+            <li class="legal-item">
+              <span class="legal-num">01</span>
+              <div>
+                <h3 class="legal-title" data-i18n="disc.l1.title">Bukan Diagnosa Medis atau Psikologis Resmi</h3>
+                <p class="legal-copy" data-i18n="disc.l1.copy">Aplikasi ini dirancang untuk edukasi, latihan kognitif, pengembangan diri, dan hiburan. Skor IQ, VAK, RIASEC, MBTI, EQ/SQ, dan Wartegg tidak dapat menggantikan evaluasi klinis atau psikometri resmi dari psikolog bersertifikat.</p>
+              </div>
+            </li>
+            <li class="legal-item">
+              <span class="legal-num">02</span>
+              <div>
+                <h3 class="legal-title" data-i18n="disc.l2.title">Sifat AI Generatif (Google Gemini)</h3>
+                <p class="legal-copy" data-i18n="disc.l2.copy">Fitur analisa dan obrolan AI menggunakan model bahasa besar (LLM). Output AI bersifat informatif sebagai referensi pribadi; gunakan pertimbangan mandiri dalam menafsirkan saran belajar atau karier.</p>
+              </div>
+            </li>
+            <li class="legal-item">
+              <span class="legal-num">03</span>
+              <div>
+                <h3 class="legal-title" data-i18n="disc.l3.title">Batasan Tanggung Jawab Pengembang</h3>
+                <p class="legal-copy" data-i18n="disc.l3.copy">Cellanoma Digital tidak bertanggung jawab atas keputusan akademis, karier, maupun kerugian material atau emosional yang diambil berdasarkan hasil simulasi tes dan percakapan di dalam aplikasi.</p>
+              </div>
+            </li>
+          </ol>
+
+          <div class="support-card pop-obj pop-d1">
+            <span class="eyebrow eyebrow--light" data-i18n="sup.eyebrow">KONTAK & DOKUMEN LEGAL</span>
+            <h3 class="card-title" style="margin-top:0.65rem;font-size:1.25rem;" data-i18n="sup.title">Dukungan Pengguna Smart Tes IQ</h3>
+
+            <div class="channel-list">
+              <div class="channel-row">
+                <span class="channel-key" data-i18n="sup.k1">Email Dukungan</span>
+                <a href="mailto:cellanomadigital@gmail.com" class="channel-val mono">cellanomadigital@gmail.com</a>
+              </div>
+              <div class="channel-row">
+                <span class="channel-key" data-i18n="sup.k2">Kebijakan Privasi</span>
+                <a href="privacy.html" class="channel-val mono" data-i18n="sup.v2">privacy.html</a>
+              </div>
+              <div class="channel-row">
+                <span class="channel-key" data-i18n="sup.k3">Penghapusan Akun</span>
+                <a href="penghapusan-akun.html" class="channel-val mono" data-i18n="sup.v3">penghapusan-akun.html</a>
+              </div>
+              <div class="channel-row">
+                <span class="channel-key" data-i18n="sup.k4">Portal Sertifikat</span>
+                <a href="/verify" class="channel-val mono" data-i18n="sup.v4">/verify</a>
+              </div>
+              <div class="channel-row">
+                <span class="channel-key" data-i18n="sup.k5">Pengembang Induk</span>
+                <a href="https://cellanoma.my.id" target="_blank" rel="noopener noreferrer" class="channel-val mono" data-i18n="sup.v5">cellanoma.my.id</a>
+              </div>
+            </div>
+
+            <div class="support-actions">
+              <a href="mailto:cellanomadigital@gmail.com" class="btn btn-dark" data-i18n="sup.btnEmail">Kirim Email Dukungan</a>
+              <a href="privacy.html" class="btn btn-ghost-dark" data-i18n="sup.btnPrivacy">Baca Kebijakan Privasi</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Polarity Wedge to Solar Amber-Orange Footer -->
+  <svg class="polarity-wedge polarity-wedge--footer" viewBox="0 0 1440 64" preserveAspectRatio="none" aria-hidden="true">
+    <polygon fill="#f5b731" points="0,64 1440,0 1440,64"/>
+  </svg>
+
+  <!-- =====================================================================
+       FOOTER : Solar Amber-to-Orange Gradient + Marquee
+       ===================================================================== -->
+  <footer id="mainFooter" class="site-footer">
+    <div class="container">
+      <div class="footer-top-grid">
+        <div>
+          <div class="footer-brand-row">
+            <span class="brand-mark" aria-hidden="true">
+              <img src="public/logo-smart-tes-iq.png" alt="" width="36" height="36">
+            </span>
+            <span class="footer-brand-title">SMART TES IQ</span>
+          </div>
+          <div class="footer-meta" data-i18n="footer.meta">smarttesiq.cellanoma.my.id · CELLANOMA DIGITAL</div>
+        </div>
+
+        <p class="footer-summary" data-i18n="footer.summary">
+          Platform Tes IQ Kognitif, Profil Kepribadian, Asah Otak Harian, dan Analisa AI Gemini untuk Android dengan sinkronisasi awan dan verifikasi sertifikat digital.
+        </p>
+
+        <div>
+          <div class="footer-links-heading" data-i18n="footer.linksTitle">TAUTAN CEPAT</div>
+          <nav class="footer-links" aria-label="Tautan Footer">
+            <a href="https://play.google.com/store/apps/details?id=com.cellanomadigital.smart_tes_iq" target="_blank" rel="noopener noreferrer" data-i18n="footer.l1">Google Play Store</a>
+            <a href="/verify" data-i18n="footer.l2">Verifikasi Sertifikat</a>
+            <a href="privacy.html" data-i18n="footer.l3">Kebijakan Privasi</a>
+            <a href="penghapusan-akun.html" data-i18n="footer.l4">Penghapusan Akun</a>
+            <a href="https://cellanoma.my.id" target="_blank" rel="noopener noreferrer" data-i18n="footer.l5">Studio Cellanoma Digital</a>
+          </nav>
+        </div>
+      </div>
+
+      <div class="footer-marquee-wrap" aria-hidden="true">
+        <div class="footer-marquee-track">
+          <div class="footer-marquee-text">SMART TES IQ · COGNITIVE PRECISION · GEMINI AI ·</div>
+          <div class="footer-marquee-text">SMART TES IQ · COGNITIVE PRECISION · GEMINI AI ·</div>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span data-i18n="footer.copy">© 2026 Cellanoma Digital. Smart Tes IQ & Asah Otak AI.</span>
+        <button type="button" class="footer-motion-btn" data-motion-toggle>Pause Motion</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- =====================================================================
+       NATIVE DIALOGS : Mobile Navigation Drawer & Module Spec Sheet
+       ===================================================================== -->
+  <dialog id="navDrawer" class="nav-drawer" closedby="any" aria-labelledby="drawerBrandTitle">
+    <div>
+      <div class="drawer-head">
+        <span id="drawerBrandTitle" class="drawer-brand" data-i18n="drawer.brand">SMART TES IQ</span>
+        <button type="button" id="drawerClose" class="dialog-close-btn" aria-label="Tutup Menu" autofocus>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3 3L13 13M13 3L3 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>
+          </svg>
+        </button>
+      </div>
+      <ul class="drawer-links">
+        <li><a href="#hero"><strong data-i18n="nav.overview">Ringkasan</strong><span>00</span></a></li>
+        <li><a href="#flagship"><strong data-i18n="nav.flagship">Unggulan</strong><span>01</span></a></li>
+        <li><a href="#instruments"><strong data-i18n="nav.instruments">Instrumen</strong><span>02</span></a></li>
+        <li><a href="#capabilities"><strong data-i18n="nav.architecture">Arsitektur</strong><span>03</span></a></li>
+        <li><a href="#verification"><strong data-i18n="nav.verify">Verifikasi</strong><span>04</span></a></li>
+        <li><a href="#disclaimer"><strong data-i18n="nav.support">Dukungan</strong><span>05</span></a></li>
+      </ul>
+    </div>
+    <div class="drawer-foot">
+      <a
+        href="https://play.google.com/store/apps/details?id=com.cellanomadigital.smart_tes_iq"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="btn btn-gold"
+        data-i18n="drawer.ctaPlay"
+      >Unduh di Play Store</a>
+      <a href="/verify" class="btn btn-ghost-light" data-i18n="drawer.ctaVerify">Verifikasi Sertifikat</a>
+    </div>
+  </dialog>
+
+  <dialog id="moduleDialog" class="case-dialog" closedby="any" aria-labelledby="moduleDialogTitle">
+    <div class="case-head">
+      <div>
+        <div id="moduleDialogKicker" class="case-kicker">MODUL 01</div>
+        <h2 id="moduleDialogTitle" class="case-title">Detail Modul</h2>
+      </div>
+      <button type="button" id="moduleDialogClose" class="dialog-close-btn" aria-label="Tutup Rincian Modul" autofocus>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M3 3L13 13M13 3L3 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="case-body">
+      <p id="moduleDialogSummary" class="case-summary"></p>
+      <div id="moduleDialogSpecs" class="spec-matrix"></div>
+      <div id="moduleDialogTags" class="tag-row"></div>
+      <div>
+        <div class="case-kicker" style="margin-bottom:0.5rem;" data-i18n="modal.highlightsTitle">Poin Utama & Mekanisme</div>
+        <ul id="moduleDialogHighlights" class="case-highlights"></ul>
+      </div>
+      <div class="case-foot">
+        <a id="moduleDialogPrimary" href="https://play.google.com/store/apps/details?id=com.cellanomadigital.smart_tes_iq" class="btn btn-gold">Buka di Google Play</a>
+        <button type="button" id="moduleDialogCloseBtn" class="btn btn-ghost-dark" style="color:#ffffff;border-color:rgba(255,255,255,0.28);" data-i18n="modal.close">Tutup</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="assets/js/smarttesiq.js?v=20261216a" defer></script>
 </body>
 </html>
